@@ -338,6 +338,94 @@ the pane asks, with **Use the file's** and **Use Backlog.md's**. Keeping Backlog
 until the file changes that field again. Nothing is deleted: an issue that is no longer in
 the file leaves its task as it was.
 
+## backlog-sync, in the terminal
+
+What **Sync now** does with Redmine, without Claude Code: a Node.js command that brings
+issues into Backlog.md tasks from any terminal. It needs Node.js 18.17 or later and the
+`backlog` CLI. It is separate from the pane: they share no settings.
+
+```bash
+npm i -g https://github.com/ezmg/backlog-pane/archive/refs/heads/main.tar.gz
+```
+
+**With a CSV** (see above how to export it, with **Description** ticked), inside the project:
+
+```bash
+backlog-sync ~/Downloads/issues.csv
+```
+
+It creates and updates the tasks, with descriptions in Markdown, the type as a label and
+subtasks under their parent. It never writes to Redmine. At the end it lists what you changed
+in Backlog.md, to copy by hand (`#123: In Progress → Resolved`). With `--dry-run` it only says
+what it would do. Keep the CSV out of the repository: it holds your Redmine's data.
+
+**With the API**, the key is read from the `REDMINE_API_KEY` environment variable; it is never
+saved or shown. To type it without leaving it in the history, in bash or zsh:
+
+```bash
+read -rs REDMINE_API_KEY && export REDMINE_API_KEY
+```
+
+In PowerShell:
+
+```powershell
+$env:REDMINE_API_KEY = Read-Host "API key"
+```
+
+And then:
+
+```bash
+backlog-sync --url https://redmine.example.com --project my-app
+```
+
+The URL and project are remembered: next time `backlog-sync` is enough. It is read only unless
+you turn on `--mode both`, which also sends your changes and new tasks to Redmine, but not the
+tasks with no issue that were there when you turned it on. `--mode read` turns it off.
+
+**Conflicts.** When a field changed on both sides, it asks which to keep. With no interactive
+terminal, or if you press Enter, it leaves the field alone and lists it. In read only, keeping
+Backlog.md's holds until Redmine changes that field again.
+
+**Statuses and priorities.** The first time, it shows where each one goes. To change one:
+
+```bash
+backlog-sync issues.csv --status "Resolved=Done" --priority "Urgent=High"
+```
+
+`backlog-sync --help` shows every option, and `backlog-sync --config` the project's settings.
+
+**Where it keeps things.** The links, each field's last agreed value and the mappings go in one
+file per project in your user folder, outside the repository, so they cannot end up in Git:
+`%APPDATA%\backlog-sync` on Windows, `~/Library/Application Support/backlog-sync` on macOS and
+`~/.config/backlog-sync` on Linux (or the folder `BACKLOG_SYNC_HOME` names). It is tied to the
+project's path. If you move it or change computers, tasks are recognised by their reference
+(`#123` or its URL) and you are asked about whatever differs. So don't remove that reference:
+without it, the issue is created again.
+
+**Limits.** Backlog.md sets a parent only at creation, so a task already made does not change
+parent. An archived or completed task is neither touched nor made again. Nothing is deleted on
+either side. It exits with code 1 when something failed. The API was tested against a simulated
+Redmine, not a real one yet; and the command on Linux, not on Windows or macOS yet.
+
+### With Android Studio and Copilot CLI
+
+In Android Studio's built-in terminal (**View → Tool Windows → Terminal**), from the project's
+root:
+
+```bash
+backlog-sync ~/Downloads/issues.csv
+```
+
+```bash
+backlog board
+```
+
+The board takes its tab; open another for your agent, for example `copilot` (Copilot CLI).
+Neither `backlog-sync` nor `backlog` depends on the agent: tasks are Markdown files in the
+project, and the `backlog` CLI is one more command. We have **not tested** Copilot CLI with
+Backlog.md, so we can't say how well it handles it. Don't give it the API key: set it in the
+tab where you run `backlog-sync`, not in the agent's.
+
 ## Editing long text
 
 **Claude Code 2.1.301 and later:** **Edit** beside *Description* or *Implementation plan*
@@ -611,6 +699,8 @@ hooks/csv.ts                      pure CSV adapter: encodings, parsing, Redmine'
 hooks/textile.ts                  Textile to Markdown and back, for Redmine's descriptions
 hooks/base64.ts                   base64 both ways (file bytes, Jira's basic authentication)
 hooks/i18n.ts                     English and Spanish strings, language detection
+cli/                              the backlog-sync command (Node.js), on hooks/'s pure modules, and its tests
+dist/backlog-sync.mjs             the built command; kept in Git so it installs without a build
 types/index.d.ts                  the $.state contract, the board's props, Backlog.md shapes
 tests/                            claude plugin test suites (fixtures.ts is the fake world, with a fake config;
                                   fake-redmine.ts a Redmine and fake-jira.ts a Jira in memory)
@@ -642,6 +732,21 @@ tsc -p .
 
 `tsc` needs the API types the engine writes to `.claude-plugin/types/` when it loads the mod
 from a folder (for example with `--plugin-dir`).
+
+`backlog-sync` has its own tests, against the real Backlog.md (they need Node.js 22.18 or
+later). `npm test` also rebuilds `dist/`, to be committed with the change:
+
+```bash
+npm ci
+```
+
+```bash
+npm run typecheck
+```
+
+```bash
+npm test
+```
 
 To check an older Claude Code without installing it globally, install it in a temp folder
 and run its `claude` from there:
