@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 export const COMMAND = path.resolve(here, '../../dist/backlog-sync.mjs')
-export const BACKLOG = process.env.BACKLOG_BIN ?? path.resolve(here, '../../node_modules/backlog.md/cli.js')
+export const BACKLOG = process.env.BACKLOG_BIN ?? path.resolve(here, '../node_modules/backlog.md/cli.js')
 
 export function project(t) {
   const folder = mkdtempSync(path.join(tmpdir(), 'backlog-sync-'))

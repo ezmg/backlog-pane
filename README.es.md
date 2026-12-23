@@ -769,18 +769,18 @@ tsc -p .
 carga el mod desde una carpeta (por ejemplo con `--plugin-dir`).
 
 `backlog-sync` tiene sus propios tests, contra el Backlog.md de verdad (hace falta Node.js 22.18
-o posterior). `npm test` también vuelve a compilar `dist/`, que hay que subir con el cambio:
+o posterior). `npm test --prefix cli` también vuelve a compilar `dist/`, que hay que subir con el cambio:
 
 ```bash
-npm ci
+npm ci --prefix cli
 ```
 
 ```bash
-npm run typecheck
+npm run typecheck --prefix cli
 ```
 
 ```bash
-npm test
+npm test --prefix cli
 ```
 
 Para comprobar una versión anterior de Claude Code sin instalarla de forma global,

@@ -8,23 +8,20 @@
     "type": "git",
     "url": "git+https://github.com/ezmg/backlog-pane.git"
   },
-  "keywords": ["backlog.md", "redmine", "csv", "sync", "cli"],
+  "keywords": [
+    "backlog.md",
+    "redmine",
+    "csv",
+    "sync",
+    "cli"
+  ],
   "engines": {
     "node": ">=18.17"
   },
   "bin": {
     "backlog-sync": "dist/backlog-sync.mjs"
   },
-  "files": ["dist"],
-  "scripts": {
-    "bundle": "esbuild cli/main.ts --bundle --platform=node --target=node18 --format=esm --outfile=dist/backlog-sync.mjs --banner:js=\"#!/usr/bin/env node\"",
-    "typecheck": "tsc -p cli",
-    "test": "npm run bundle && node --test cli/tests/*.test.mjs"
-  },
-  "devDependencies": {
-    "@types/node": "^22.0.0",
-    "backlog.md": "2.0.5",
-    "esbuild": "^0.28.2",
-    "typescript": "^5.9.0"
-  }
+  "files": [
+    "dist"
+  ]
 }

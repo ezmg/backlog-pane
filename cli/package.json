@@ -1,0 +1,16 @@
+{
+  "name": "backlog-sync-dev",
+  "private": true,
+  "description": "Builds and tests backlog-sync. Its dependencies are here, not in the root package.json, because Claude Code installs those with the mod.",
+  "scripts": {
+    "bundle": "esbuild main.ts --bundle --platform=node --target=node18 --format=esm --outfile=../dist/backlog-sync.mjs --banner:js=\"#!/usr/bin/env node\"",
+    "typecheck": "tsc -p .",
+    "test": "npm run bundle && node --test tests/*.test.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "backlog.md": "2.0.5",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.9.0"
+  }
+}

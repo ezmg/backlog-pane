@@ -734,18 +734,18 @@ tsc -p .
 from a folder (for example with `--plugin-dir`).
 
 `backlog-sync` has its own tests, against the real Backlog.md (they need Node.js 22.18 or
-later). `npm test` also rebuilds `dist/`, to be committed with the change:
+later). `npm test --prefix cli` also rebuilds `dist/`, to be committed with the change:
 
 ```bash
-npm ci
+npm ci --prefix cli
 ```
 
 ```bash
-npm run typecheck
+npm run typecheck --prefix cli
 ```
 
 ```bash
-npm test
+npm test --prefix cli
 ```
 
 To check an older Claude Code without installing it globally, install it in a temp folder

@@ -1,15 +1,15 @@
 #!/usr/bin/env node
 
-// cli/main.ts
+// main.ts
 import { existsSync as existsSync2 } from "node:fs";
 import path4 from "node:path";
 import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
 
-// package.json
+// ../package.json
 var version = "0.1.0";
 
-// hooks/cli.ts
+// ../hooks/cli.ts
 var DEFAULT_STATUSES = ["To Do", "In Progress", "Done"];
 var DEFAULT_PRIORITIES = ["high", "medium", "low"];
 var args = {
@@ -171,7 +171,7 @@ function configCandidates(cwd = "", levels = 12) {
   return folders.flatMap((folder) => names.map((name) => `${folder}${sep === "/" ? name : name.replace(/\//g, sep)}`));
 }
 
-// hooks/i18n.ts
+// ../hooks/i18n.ts
 var plural = (n, one, many) => n === 1 ? one : many;
 var enJira = {
   redmineUrl: "Jira URL",
@@ -675,7 +675,7 @@ function detectLanguage(sources) {
   return languageFromSetting(sources.setting) ?? languageFromLocale(sources.lcAll) ?? languageFromLocale(sources.lcMessages) ?? languageFromLocale(sources.lang) ?? languageFromLocale(sources.intl) ?? "en";
 }
 
-// hooks/redmine.ts
+// ../hooks/redmine.ts
 var isRecord2 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 var parse = (text2) => {
   try {
@@ -836,7 +836,7 @@ function issueBody(change2, maps, lists, current) {
   return { issue, skipped };
 }
 
-// cli/backlog.ts
+// backlog.ts
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -892,12 +892,12 @@ function run(command, timeoutMs = 12e4) {
   });
 }
 
-// cli/source.ts
+// source.ts
 import { readFileSync as readFileSync2 } from "node:fs";
 import { homedir } from "node:os";
 import path2 from "node:path";
 
-// hooks/csv.ts
+// ../hooks/csv.ts
 var CP1252 = "\u20AC\x81\u201A\u0192\u201E\u2026\u2020\u2021\u02C6\u2030\u0160\u2039\u0152\x8D\u017D\x8F\x90\u2018\u2019\u201C\u201D\u2022\u2013\u2014\u02DC\u2122\u0161\u203A\u0153\x9D\u017E\u0178";
 function isUtf8(bytes) {
   for (let i = 0; i < bytes.length; ) {
@@ -1040,7 +1040,7 @@ function toRemoteRow(base, row, skip, statusMap, priorityMap, fallback) {
   };
 }
 
-// hooks/textile.ts
+// ../hooks/textile.ts
 function inlineToMarkdown(line) {
   return line.split(/(`[^`]*`|@[^@\s][^@]*@)/).map((part, i) => {
     if (i % 2 === 1) return part.startsWith("@") ? `\`${part.slice(1, -1)}\`` : part;
@@ -1132,7 +1132,7 @@ function markdownToTextile(text2) {
   return out.join("\n");
 }
 
-// cli/source.ts
+// source.ts
 var Problem = class extends Error {
 };
 var fold4 = (text2) => text2.trim().toLowerCase();
@@ -1276,13 +1276,13 @@ async function readApi(settings, key, order, levels, t, shared) {
 var namesIssue = (ref, key) => ref === `#${key}` || ref.endsWith(`/issues/${key}`);
 var isRefOf = (ref, key, base) => ref === `#${key}` || ref === refFor(base, Number(key));
 
-// cli/state.ts
+// state.ts
 import { createHash } from "node:crypto";
 import { chmodSync, mkdirSync, readFileSync as readFileSync3, realpathSync, renameSync, writeFileSync } from "node:fs";
 import { homedir as homedir2 } from "node:os";
 import path3 from "node:path";
 
-// hooks/sync.ts
+// ../hooks/sync.ts
 var FIELDS = ["title", "status", "priority", "description"];
 var same = (a, b) => (a ?? "").replace(/\r\n/g, "\n").trimEnd() === (b ?? "").replace(/\r\n/g, "\n").trimEnd();
 function mergeField(base, local, remote, mode, askOnClash = false) {
@@ -1423,7 +1423,7 @@ function readSyncStore(value) {
 }
 var needsRead = (updatedAt, lastSync) => !lastSync || (updatedAt ?? "") >= `${lastSync.slice(0, 16)}:00Z`;
 
-// cli/state.ts
+// state.ts
 function stateFolder() {
   const own = process.env.BACKLOG_SYNC_HOME;
   if (own) return path3.resolve(own);
@@ -1468,7 +1468,7 @@ function saveState(file, root, state) {
   renameSync(temp, file);
 }
 
-// cli/strings.ts
+// strings.ts
 var en2 = {
   help: `backlog-sync: brings Redmine issues into Backlog.md tasks.
 
@@ -1607,7 +1607,7 @@ La clave de API se lee de la variable de entorno REDMINE_API_KEY; nunca se guard
 };
 var texts = (language) => ({ en: en2, es: es2 })[language];
 
-// cli/sync.ts
+// sync.ts
 var UNKNOWN = "\0unknown";
 var json = (text2) => {
   try {
@@ -1930,7 +1930,7 @@ async function sync(input) {
   return { ...result, conflicts, differs, warnings, isPartial };
 }
 
-// cli/main.ts
+// main.ts
 var plain = (text2) => text2.replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g, "");
 var say = (text2 = "") => process.stdout.write(`${plain(text2)}
 `);
