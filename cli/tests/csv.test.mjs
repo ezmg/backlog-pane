@@ -4,7 +4,7 @@ import path from 'node:path'
 import { test } from 'node:test'
 
 import { shimTarget } from '../backlog.ts'
-import { BACKLOG, COMMAND, project } from './helpers.mjs'
+import { COMMAND, ENGINE, project } from './helpers.mjs'
 
 const HEAD = '#;Tipo;Estado;Prioridad;Asunto;Tarea padre;Descripción\r\n'
 const row = (id, { type = 'Tarea', status = 'Nueva', priority = 'Normal', title, parent = '', text = '' }) =>
@@ -70,7 +70,7 @@ test('a clash with no terminal is left alone and listed', async t => {
   for (let i = 0; i < 2; i++) {
     const { out } = await p.sync(['issues.csv'])
     assert.match(out, /2 conflictos pendientes/)
-    assert.match(out, /título: Redmine «Otro título» · Backlog.md «Mi título»/)
+    assert.match(out, /título: Redmine «Otro título» · Tu tarea «Mi título»/)
   }
   const task = p.view(id)
   assert.deepEqual([task.title, task.description, task.priority.toLowerCase()], ['Mi título', 'mía', 'medium'])
@@ -83,9 +83,9 @@ test('a clash settled in a terminal, each way', { skip: process.platform !== 'li
   const { id } = p.task('#11')
   p.backlog('task', 'edit', id, '-t', 'Mi título', '-s', 'Done')
   p.write('issues.csv', csv({ title: 'Otro título', status: 'Nueva' }))
-  const line = [process.execPath, COMMAND, '--backlog', BACKLOG, '--lang', 'es', 'issues.csv'].map(one => `'${one}'`).join(' ')
+  const line = [process.execPath, COMMAND, ...ENGINE, '--lang', 'es', 'issues.csv'].map(one => `'${one}'`).join(' ')
   const child = spawn('script', ['-qec', line, '/dev/null'], { cwd: p.root, env: p.env })
-  const answers = ['r\r', 'b\r']
+  const answers = ['r\r', 't\r']
   let out = ''
   let asked = 0
   child.stdout.on('data', text => {
@@ -139,7 +139,7 @@ test('help, as a word or an option', async t => {
   const p = project(t)
   const { code, out } = await p.sync(['help'])
   assert.equal(code, 0)
-  assert.match(out, /Qué hace:/)
+  assert.match(out, /Qué hace la sincronización:/)
   assert.equal((await p.sync(['--help'])).out, out)
 })
 

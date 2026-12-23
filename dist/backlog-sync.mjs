@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 
 // main.ts
-import { existsSync as existsSync2 } from "node:fs";
-import path4 from "node:path";
+import { existsSync as existsSync3 } from "node:fs";
+import path5 from "node:path";
 import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
 
@@ -73,22 +73,6 @@ var args = {
     ...texts2.flatMap((text2) => ["--acceptance-criteria", text2])
   ]
 };
-function candidates(env) {
-  const configured = env.configured?.trim();
-  if (configured) return [configured];
-  const found = ["backlog"];
-  if (env.os !== "Windows_NT") return found;
-  if (env.appData) {
-    const modules = `${env.appData}\\npm\\node_modules`;
-    for (const arch of ["x64", "arm64"]) {
-      found.push(`${modules}\\backlog.md\\node_modules\\backlog.md-windows-${arch}\\backlog.exe`);
-      found.push(`${modules}\\backlog.md-windows-${arch}\\backlog.exe`);
-    }
-  }
-  if (env.userProfile) found.push(`${env.userProfile}\\.bun\\bin\\backlog.exe`);
-  found.push("backlog.exe");
-  return found;
-}
 function classify(stderr) {
   return /no backlog(\.md)? project found|backlog init/i.test(stderr) ? "not-initialized" : "failed";
 }
@@ -105,8 +89,8 @@ var parsePriorities = (stdout) => parseList(stdout, DEFAULT_PRIORITIES);
 function createdId(stdout) {
   return /Created task (\S+)/.exec(stdout)?.[1];
 }
-var text = (value) => typeof value === "string" ? value : null;
-var count = (value) => typeof value === "number" ? value : 0;
+var text = (value2) => typeof value2 === "string" ? value2 : null;
+var count = (value2) => typeof value2 === "number" ? value2 : 0;
 function toSummary(raw) {
   return {
     id: String(raw.id),
@@ -122,7 +106,7 @@ function toSummary(raw) {
     updatedAt: text(raw.updatedAt)
   };
 }
-var isRecord = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+var isRecord = (value2) => typeof value2 === "object" && value2 !== null && !Array.isArray(value2);
 function readTaskList(document) {
   if (!isRecord(document) || document.kind !== "task-list" || !Array.isArray(document.tasks)) {
     return void 0;
@@ -324,7 +308,7 @@ var en = {
   csvHow: "In Redmine: Issues \u2192 CSV (at the bottom) \u2192 tick Description \u2192 Export. Save it over this file each time.",
   csvNote: "The file\u2019s issues are copied into Backlog.md as tasks and kept in step field by field: title, status, priority and description. Nothing is ever written to the file or to Redmine, and nothing is deleted. A field changed both in the file and in Backlog.md is a conflict you settle.",
   badFile: "Type the path of the CSV file Redmine exported.",
-  fileUnreadable: (path5, why) => `Could not read ${path5}: ${why}`,
+  fileUnreadable: (path6, why) => `Could not read ${path6}: ${why}`,
   csvColumns: (headers2) => `This is not an issue export from Redmine: it has no \u201C#\u201D and \u201CSubject\u201D columns${headers2 ? ` (it has: ${headers2})` : ""}.`,
   csvMissing: (fields) => `The file has no column for: ${fields}. Those are left alone.`,
   csvDone: (rows, changed, conflicts) => `CSV: ${rows} ${plural(rows, "issue", "issues")} read, ${changed} ${plural(changed, "task", "tasks")} created or updated, ${conflicts} ${plural(conflicts, "conflict", "conflicts")}.`,
@@ -537,7 +521,7 @@ var es = {
   csvHow: "En Redmine: Peticiones \u2192 CSV (abajo) \u2192 marca Descripci\xF3n \u2192 Exportar. Gu\xE1rdalo siempre sobre este archivo.",
   csvNote: "Las peticiones del archivo se copian en Backlog.md como tareas y se mantienen al d\xEDa campo a campo: t\xEDtulo, estado, prioridad y descripci\xF3n. Nunca se escribe nada en el archivo ni en Redmine, y nunca se borra nada. Un campo cambiado en el archivo y en Backlog.md es un conflicto que resuelves t\xFA.",
   badFile: "Escribe la ruta del archivo CSV que export\xF3 Redmine.",
-  fileUnreadable: (path5, why) => `No se pudo leer ${path5}: ${why}`,
+  fileUnreadable: (path6, why) => `No se pudo leer ${path6}: ${why}`,
   csvColumns: (headers2) => `Esto no es una exportaci\xF3n de peticiones de Redmine: no tiene las columnas \xAB#\xBB y \xABAsunto\xBB${headers2 ? ` (tiene: ${headers2})` : ""}.`,
   csvMissing: (fields) => `El archivo no tiene columna para: ${fields}. Eso no se toca.`,
   csvDone: (rows, changed, conflicts) => `CSV: ${rows} ${plural(rows, "petici\xF3n le\xEDda", "peticiones le\xEDdas")}, ${changed} ${plural(changed, "tarea creada o actualizada", "tareas creadas o actualizadas")}, ${conflicts} ${plural(conflicts, "conflicto", "conflictos")}.`,
@@ -659,14 +643,14 @@ function strings(language) {
   return tables[language];
 }
 var fold = (text2) => text2.normalize("NFD").replace(/[̀-ͯ]/g, "").trim().toLowerCase();
-function languageFromSetting(value) {
-  if (typeof value !== "string" || value.trim() === "") return void 0;
-  const text2 = fold(value);
+function languageFromSetting(value2) {
+  if (typeof value2 !== "string" || value2.trim() === "") return void 0;
+  const text2 = fold(value2);
   return /^es\b|^es[-_]|spanish|espanol|castellano/.test(text2) ? "es" : "en";
 }
-function languageFromLocale(value) {
-  if (!value) return void 0;
-  const code = value.trim().split(/[_.@-]/)[0]?.toLowerCase() ?? "";
+function languageFromLocale(value2) {
+  if (!value2) return void 0;
+  const code = value2.trim().split(/[_.@-]/)[0]?.toLowerCase() ?? "";
   if (code === "" || code === "c" || code === "posix") return void 0;
   return code === "es" ? "es" : "en";
 }
@@ -676,7 +660,7 @@ function detectLanguage(sources) {
 }
 
 // ../hooks/redmine.ts
-var isRecord2 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+var isRecord2 = (value2) => typeof value2 === "object" && value2 !== null && !Array.isArray(value2);
 var parse = (text2) => {
   try {
     return JSON.parse(text2);
@@ -844,7 +828,7 @@ function shimTarget(shim, text2, paths = path) {
   const match = /"%(?:~dp0|dp0%)\\?([^"%]+\.[cm]?js)"/i.exec(text2);
   return match ? paths.resolve(paths.dirname(shim), match[1]) : void 0;
 }
-function startOf(file) {
+function startsFor(file) {
   if (/\.[cm]?js$/i.test(file)) return [process.execPath, file];
   if (!/\.(cmd|bat)$/i.test(file)) return [file];
   try {
@@ -853,24 +837,6 @@ function startOf(file) {
   } catch {
     return void 0;
   }
-}
-function startsFor(configured, fallbacks) {
-  if (configured) {
-    const start = startOf(configured);
-    return start ? [start] : [];
-  }
-  const starts = [];
-  if (process.platform === "win32") {
-    const pathVar = Object.entries(process.env).find(([name]) => name.toUpperCase() === "PATH")?.[1] ?? "";
-    for (const folder of pathVar.split(";").map((one) => one.replace(/^"|"$/g, "")).filter(Boolean)) {
-      for (const name of ["backlog.exe", "backlog.cmd"]) {
-        const file = path.join(folder, name);
-        const start = existsSync(file) ? startOf(file) : void 0;
-        if (start) starts.push(start);
-      }
-    }
-  }
-  return [...starts, ...fallbacks.map((one) => [one])];
 }
 function run(command, timeoutMs = 12e4) {
   return new Promise((done) => {
@@ -1137,7 +1103,7 @@ var Problem = class extends Error {
 };
 var fold4 = (text2) => text2.trim().toLowerCase();
 function mapNames(remote, defaults, kept, targets, canSkip) {
-  const byId = {};
+  const byId2 = {};
   const names = { ...kept };
   const fresh = {};
   for (const one of remote) {
@@ -1145,9 +1111,9 @@ function mapNames(remote, defaults, kept, targets, canSkip) {
     const target = known === "" && canSkip ? "" : targets.find((to) => known !== void 0 && fold4(to) === fold4(known));
     if (target === void 0) fresh[one.name] = defaults[String(one.id)] ?? "";
     names[one.name] = target ?? defaults[String(one.id)] ?? "";
-    byId[String(one.id)] = names[one.name];
+    byId2[String(one.id)] = names[one.name];
   }
-  return { byId, names, fresh };
+  return { byId: byId2, names, fresh };
 }
 function mapped(statuses, priorities, settings, order, levels) {
   const status = mapNames(statuses, defaultStatusMap(statuses, order), settings.statusMap, order, false);
@@ -1300,15 +1266,15 @@ function plan(input) {
   const actions = [];
   const links = {};
   const conflicts = [];
-  const byId = new Map(input.local.map((task) => [task.id, task]));
+  const byId2 = new Map(input.local.map((task) => [task.id, task]));
   const linkedTasks = /* @__PURE__ */ new Set();
   for (const item of input.remote) {
     let link = input.links[item.key];
-    if (!link || !byId.has(link.taskId)) {
+    if (!link || !byId2.has(link.taskId)) {
       const found = input.local.find((task2) => task2.references.includes(item.url));
       if (found) link = { taskId: found.id, base: { ...found.fields, description: item.fields.description } };
     }
-    const task = link ? byId.get(link.taskId) : void 0;
+    const task = link ? byId2.get(link.taskId) : void 0;
     if (!link || !task) {
       actions.push({ kind: "create-local", key: item.key, url: item.url, fields: item.fields, type: item.type, parentKey: item.parentKey });
       links[item.key] = { taskId: "", base: item.fields };
@@ -1383,9 +1349,9 @@ function parentsFirst(actions, remote) {
   return [...sorted, ...rest];
 }
 var changedFields = (change2) => FIELDS.filter((field) => field in change2);
-var isRecord3 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
-function readSyncStore(value) {
-  const raw = isRecord3(value) ? value : {};
+var isRecord3 = (value2) => typeof value2 === "object" && value2 !== null && !Array.isArray(value2);
+function readSyncStore(value2) {
+  const raw = isRecord3(value2) ? value2 : {};
   const data = isRecord3(raw.data) ? raw.data : {};
   const strings2 = (one) => isRecord3(one) ? Object.fromEntries(Object.entries(one).filter(([, v]) => typeof v === "string")) : {};
   const s = isRecord3(raw.settings) ? raw.settings : void 0;
@@ -1468,48 +1434,387 @@ function saveState(file, root, state) {
   renameSync(temp, file);
 }
 
+// store.ts
+import { existsSync as existsSync2, mkdirSync as mkdirSync2, readFileSync as readFileSync4, readdirSync, renameSync as renameSync2, writeFileSync as writeFileSync2 } from "node:fs";
+import path4 from "node:path";
+var Refused = class extends Error {
+  constructor(reason) {
+    super(reason.kind === "task" ? `Task ${reason.value} not found.` : `${reason.kind}: ${"value" in reason ? reason.value : ""}`);
+    this.reason = reason;
+  }
+  reason;
+};
+function blocksOf(yaml) {
+  const blocks = [];
+  for (const line of yaml.split("\n")) {
+    const key = /^([\w-]+):(?:\s|$)/.exec(line)?.[1];
+    if (key) blocks.push({ key, lines: [line] });
+    else if (blocks.length > 0) blocks[blocks.length - 1]?.lines.push(line);
+    else blocks.push({ key: "", lines: [line] });
+  }
+  return blocks;
+}
+var ESCAPES = { n: "\n", t: "	", r: "\r", "0": "\0", e: "\x1B" };
+function scalar(raw) {
+  const text2 = raw.trim();
+  if (text2.startsWith("'")) return text2.slice(1, text2.lastIndexOf("'")).replace(/''/g, "'");
+  if (text2.startsWith('"')) {
+    return text2.slice(1, text2.lastIndexOf('"')).replace(
+      /\\(?:x([\da-f]{2})|u([\da-f]{4})|U([\da-f]{8})|(.))/gi,
+      (_, x, u, long, one) => one === void 0 ? String.fromCodePoint(parseInt(x ?? u ?? long, 16)) : ESCAPES[one] ?? one
+    );
+  }
+  const plain2 = text2.replace(/\s+#.*$/, "");
+  return plain2 === "" || plain2 === "null" || plain2 === "~" ? null : plain2;
+}
+var folded = (lines) => lines.map((line) => line.trim()).join("\n").replace(/\n+/g, (breaks) => breaks.length === 1 ? " " : "\n".repeat(breaks.length - 1));
+function value(lines) {
+  const [first = "", ...rest] = lines;
+  const block = /^([>|])[+-]?\s*$/.exec(first.trim());
+  if (!block) return scalar(folded(lines).trim());
+  if (block[1] === ">") return folded(rest).trim();
+  const indent = Math.min(...rest.filter((line) => line.trim()).map((line) => line.length - line.trimStart().length));
+  return rest.map((line) => line.slice(indent)).join("\n").trimEnd();
+}
+var inline = (block) => [(block.lines[0] ?? "").slice(block.key.length + 1), ...block.lines.slice(1)];
+var textOf = (blocks, key) => {
+  const block = blocks.find((one) => one.key === key);
+  return block ? value(inline(block)) : null;
+};
+function listOf(blocks, key) {
+  const block = blocks.find((one) => one.key === key);
+  if (!block) return [];
+  const [first = "", ...rest] = inline(block);
+  const flow = [first, ...rest].join(" ").trim();
+  if (flow.startsWith("[")) {
+    const inside = flow.slice(1, flow.lastIndexOf("]"));
+    return (inside.match(/'(?:[^']|'')*'|"(?:[^"\\]|\\.)*"|[^,\s][^,]*/g) ?? []).map(scalar).filter((one) => one !== null);
+  }
+  const items = [];
+  for (const line of rest) {
+    const item = /^\s*- ?(.*)$/.exec(line);
+    if (item) items.push([item[1] ?? ""]);
+    else if (line.trim()) items[items.length - 1]?.push(line);
+  }
+  if (items.length === 0 && first.trim()) return (value([first]) ?? "").split(",").map((one) => one.trim()).filter(Boolean);
+  return items.map(value).filter((one) => one !== null);
+}
+function written(text2) {
+  if (/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/.test(text2)) return JSON.stringify(text2).replace(/[\u007f-\u009f\u2028\u2029]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
+  const isPlain = /^[\p{L}(¿¡][\p{L}\p{N} _./()¿?¡!,;+-]*$/u.test(text2) && !text2.endsWith(" ") && !/^(true|false|null|yes|no|on|off|y|n|nan|inf)$/i.test(text2);
+  return isPlain ? text2 : `'${text2.replace(/'/g, "''")}'`;
+}
+function put(blocks, key, next, before = "ordinal") {
+  const lines = Array.isArray(next) ? next.length === 0 ? [`${key}: []`] : [`${key}:`, ...next.map((one) => `  - ${written(one)}`)] : [`${key}: ${written(next)}`];
+  const at = blocks.findIndex((one) => one.key === key);
+  if (at >= 0) blocks[at] = { key, lines };
+  else {
+    const place = blocks.findIndex((one) => one.key === before);
+    blocks.splice(place < 0 ? blocks.length : place, 0, { key, lines });
+  }
+}
+function readDoc(file) {
+  const raw = readFileSync4(file, "utf8").replace(/^\ufeff/, "");
+  const match = /^---\n([\s\S]*?)\n---[ \t]*(?:\n([\s\S]*))?$/.exec(raw.replace(/\r\n/g, "\n"));
+  return match ? { blocks: blocksOf(match[1] ?? ""), body: match[2] ?? "", eol: raw.includes("\r\n") ? "\r\n" : "\n" } : void 0;
+}
+function writeDoc(file, doc, isNew = false) {
+  const text2 = `---
+${doc.blocks.flatMap((one) => one.lines).join("\n")}
+---
+${doc.body}`.replace(/\n/g, doc.eol);
+  if (isNew) return writeFileSync2(file, text2, { flag: "wx" });
+  const temp = `${file}.${process.pid}.tmp`;
+  writeFileSync2(temp, text2);
+  renameSync2(temp, file);
+}
+var BEGIN = "<!-- SECTION:DESCRIPTION:BEGIN -->";
+var END = "<!-- SECTION:DESCRIPTION:END -->";
+function descriptionIn(body) {
+  const marked = /(?:^|\n)## Description[ \t]*\n\s*<!-- SECTION:DESCRIPTION:BEGIN -->\n?([\s\S]*?)\n?<!-- SECTION:DESCRIPTION:END -->/.exec(body);
+  const match = marked ?? /(?:^|\n)## Description[ \t]*\n([\s\S]*?)(?=\n## |$)/.exec(body);
+  if (!match) return void 0;
+  const start = match.index + (match[0].startsWith("\n") ? 1 : 0);
+  return { start, end: match.index + match[0].length, text: (match[1] ?? "").trim() };
+}
+function withDescription(body, text2) {
+  const clean = text2.replace(/\r\n?/g, "\n").replaceAll(BEGIN, "").replaceAll(END, "").trim();
+  const section = clean ? `## Description
+
+${BEGIN}
+${clean}
+${END}` : "";
+  const now2 = descriptionIn(body);
+  const before = now2 ? body.slice(0, now2.start).trimEnd() : "";
+  const after = (now2 ? body.slice(now2.end) : body).trim();
+  const parts = [before, section, after].filter(Boolean);
+  return parts.length > 0 ? `
+${parts.join("\n\n")}
+` : "\n";
+}
+function dateOf(text2) {
+  if (!text2) return null;
+  const old = /^(\d{4}-\d\d-\d\d)(?: (\d\d:\d\d))?$/.exec(text2);
+  return old ? `${old[1]}T${old[2] ?? "00:00"}:00Z` : text2;
+}
+var now = () => `${(/* @__PURE__ */ new Date()).toISOString().slice(0, 19)}Z`;
+var oneLine = (text2) => text2.replace(/\s*[\r\n]+\s*/g, " ").trim();
+var partsOf = (id) => (id.match(/\d+/g) ?? []).map(Number);
+function byId(a, b) {
+  const [x, y] = [partsOf(a), partsOf(b)];
+  for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] ?? -1) !== (y[i] ?? -1)) return (x[i] ?? -1) - (y[i] ?? -1);
+  return 0;
+}
+function openStore(config) {
+  const settings = blocksOf(readFileSync4(config, "utf8").replace(/\r\n/g, "\n"));
+  const own = textOf(settings, "backlog_directory");
+  const folder = /^backlog\.config\./.test(path4.basename(config)) ? path4.join(path4.dirname(config), own ?? "backlog") : path4.dirname(config);
+  const listed = listOf(settings, "statuses");
+  const statuses = listed.length > 0 ? listed : DEFAULT_STATUSES;
+  const levels = listOf(settings, "priorities");
+  const priorities = levels.length > 0 ? levels : ["High", "Medium", "Low"];
+  const prefix = textOf(settings, "task_prefix") ?? "task";
+  const board2 = path4.join(folder, "tasks");
+  const archive = path4.join(folder, "archive", "tasks");
+  const completed = path4.join(folder, "completed");
+  const files = (at) => existsSync2(at) ? readdirSync(at).filter((name) => name.endsWith(".md")).map((name) => path4.join(at, name)) : [];
+  const unread = /* @__PURE__ */ new Set();
+  function read(file, archived) {
+    const doc = readDoc(file);
+    const id = doc && textOf(doc.blocks, "id");
+    if (!doc || !id) {
+      unread.add(path4.basename(file));
+      return void 0;
+    }
+    const { blocks } = doc;
+    return {
+      id,
+      title: textOf(blocks, "title") ?? "",
+      status: textOf(blocks, "status") ?? statuses[0] ?? "",
+      priority: textOf(blocks, "priority"),
+      labels: listOf(blocks, "labels"),
+      parentTaskId: textOf(blocks, "parent_task_id"),
+      references: listOf(blocks, "references"),
+      createdAt: dateOf(textOf(blocks, "created_date")),
+      updatedAt: dateOf(textOf(blocks, "updated_date")),
+      description: descriptionIn(doc.body)?.text || null,
+      ordinal: Number(textOf(blocks, "ordinal") ?? Infinity),
+      archived,
+      file
+    };
+  }
+  const list = () => files(board2).flatMap((file) => read(file, false) ?? []).sort((a, b) => byId(a.id, b.id));
+  const away = () => [...files(archive), ...files(completed)].flatMap((file) => read(file, true) ?? []);
+  let known;
+  const index = () => known ??= new Map([...away(), ...list()].map((task) => [task.id.toLowerCase(), task]));
+  function find(id) {
+    const key = (/^\d/.test(id) ? `${prefix}-${id}` : id).toLowerCase();
+    let task = index().get(key);
+    if (!task || !existsSync2(task.file)) {
+      known = void 0;
+      task = index().get(key);
+    }
+    const fresh = task && read(task.file, task.archived);
+    if (!fresh) throw new Refused({ kind: "task", value: id });
+    return fresh;
+  }
+  const named = (kind, name) => {
+    const from = kind === "status" ? statuses : priorities;
+    const found = from.find((one) => one.toLowerCase() === name.trim().toLowerCase());
+    if (found === void 0) throw new Refused({ kind, value: name, list: from });
+    return found;
+  };
+  function create(input) {
+    const title = oneLine(input.title);
+    if (!title) throw new Refused({ kind: "title" });
+    const status = named("status", input.status ?? textOf(settings, "default_status") ?? statuses[0] ?? "");
+    const priority = input.priority ? named("priority", input.priority).toLowerCase() : void 0;
+    const parent = input.parent ? find(input.parent) : void 0;
+    if (parent?.archived) throw new Refused({ kind: "archived", value: parent.id });
+    known = void 0;
+    const all = [...index().values()];
+    const above = parent ? partsOf(parent.id) : [];
+    const taken = all.map((one) => partsOf(one.id)).filter((one) => one.length > above.length && above.every((n, i) => one[i] === n));
+    const id = `${parent ? `${parent.id}.` : `${prefix.toUpperCase()}-`}${Math.max(0, ...taken.map((one) => one[above.length] ?? 0)) + 1}`;
+    const ordinal = Math.max(0, ...all.map((one) => one.ordinal).filter(Number.isFinite)) + 1e3;
+    const blocks = [{ key: "ordinal", lines: [`ordinal: ${ordinal}`] }];
+    put(blocks, "id", id);
+    put(blocks, "title", title);
+    put(blocks, "status", status);
+    put(blocks, "assignee", []);
+    put(blocks, "created_date", now());
+    put(blocks, "labels", input.labels ?? []);
+    put(blocks, "dependencies", []);
+    if (input.references?.length) put(blocks, "references", input.references);
+    if (parent) put(blocks, "parent_task_id", parent.id);
+    if (priority) put(blocks, "priority", priority);
+    const name = title.replace(/[^\p{L}\p{N}_.]+/gu, "-").replace(/^[-.]+/, "").slice(0, 80).replace(/[-.]+$/, "");
+    mkdirSync2(board2, { recursive: true });
+    const file = path4.join(board2, `${id.toLowerCase()} - ${name || "task"}.md`);
+    writeDoc(file, { blocks, body: withDescription("", input.description ?? ""), eol: "\n" }, true);
+    const made = read(file, false);
+    index().set(id.toLowerCase(), made);
+    return made;
+  }
+  function edit(id, change2) {
+    const task = find(id);
+    if (task.archived) throw new Refused({ kind: "archived", value: task.id });
+    const doc = readDoc(task.file);
+    const { blocks } = doc;
+    const before = JSON.stringify([blocks, doc.body]);
+    if (change2.title !== void 0) {
+      const title = oneLine(change2.title);
+      if (!title) throw new Refused({ kind: "title" });
+      if (title !== task.title) put(blocks, "title", title);
+    }
+    if (change2.status !== void 0) {
+      const status = named("status", change2.status);
+      if (status !== task.status) put(blocks, "status", status);
+    }
+    if (change2.priority) {
+      const priority = named("priority", change2.priority).toLowerCase();
+      if (priority !== task.priority) put(blocks, "priority", priority);
+    }
+    if (change2.addLabels || change2.removeLabels) {
+      const labels = [.../* @__PURE__ */ new Set([...task.labels.filter((one) => !change2.removeLabels?.includes(one)), ...change2.addLabels ?? []])];
+      if (labels.join("\n") !== task.labels.join("\n")) put(blocks, "labels", labels);
+    }
+    const refs = [.../* @__PURE__ */ new Set([...task.references, ...change2.addRefs ?? []])];
+    if (refs.length !== task.references.length) put(blocks, "references", refs);
+    if (change2.description !== void 0 && change2.description.trim() !== (task.description ?? "")) doc.body = withDescription(doc.body, change2.description);
+    if (JSON.stringify([blocks, doc.body]) === before) return task;
+    put(blocks, "updated_date", now(), "labels");
+    writeDoc(task.file, doc);
+    return find(task.id);
+  }
+  function archiveTask(id) {
+    const task = find(id);
+    if (task.archived) throw new Refused({ kind: "archived", value: task.id });
+    mkdirSync2(archive, { recursive: true });
+    const to = path4.join(archive, path4.basename(task.file));
+    if (existsSync2(to)) throw new Refused({ kind: "file", value: to });
+    renameSync2(task.file, to);
+    known = void 0;
+    return find(task.id);
+  }
+  return { statuses, priorities, unread, list, find, create, edit, archive: archiveTask };
+}
+function initProject(folder, statuses) {
+  const config = path4.join(folder, "backlog", "config.yml");
+  mkdirSync2(path4.join(folder, "backlog", "tasks"), { recursive: true });
+  const quoted = (text2) => JSON.stringify(text2);
+  writeFileSync2(
+    config,
+    [
+      `project_name: ${quoted(path4.basename(folder) || "project")}`,
+      `default_status: ${quoted(statuses[0] ?? "")}`,
+      `statuses: [${statuses.map(quoted).join(", ")}]`,
+      "labels: []",
+      "date_format: yyyy-mm-dd",
+      "remote_operations: false",
+      "auto_commit: false",
+      'task_prefix: "task"',
+      ""
+    ].join("\n"),
+    { flag: "wx" }
+  );
+  return config;
+}
+function engine(store) {
+  const answer = (argv) => {
+    const [area, verb, ...rest] = argv;
+    if (area === "config") return (rest[0] === "priorities" ? store.priorities : store.statuses).join(", ");
+    if (verb === "list") return JSON.stringify({ kind: "task-list", tasks: store.list() });
+    if (verb === "view") return JSON.stringify({ kind: "task-view", task: store.find(rest[0] ?? "") });
+    const given = /* @__PURE__ */ new Map();
+    const words = [];
+    for (let i = 0; i < rest.length; i++) {
+      const word = rest[i];
+      if (word === "--") {
+        words.push(...rest.slice(i + 1));
+        break;
+      }
+      if (word.startsWith("-")) given.set(word, [...given.get(word) ?? [], rest[++i] ?? ""]);
+      else words.push(word);
+    }
+    const one = (...names) => names.map((name) => given.get(name)?.[0]).find((value2) => value2 !== void 0);
+    const [status, priority, description] = [one("-s", "--status"), one("--priority"), one("-d")];
+    if (verb === "create") {
+      const made = store.create({ title: words[0] ?? "", status, priority, description, labels: given.get("-l"), references: given.get("--ref"), parent: one("-p") });
+      return `Created task ${made.id}`;
+    }
+    if (verb !== "edit") throw new Error(`Unknown command: ${argv.join(" ")}`);
+    store.edit(words[0] ?? "", {
+      title: one("-t"),
+      status,
+      priority,
+      description,
+      addLabels: given.get("--add-label"),
+      removeLabels: given.get("--remove-label"),
+      addRefs: given.get("--add-ref")
+    });
+    return "";
+  };
+  return async (argv) => {
+    try {
+      return { ok: true, stdout: answer(argv), stderr: "" };
+    } catch (error) {
+      return { ok: false, stdout: "", stderr: error.message };
+    }
+  };
+}
+
 // strings.ts
 var en2 = {
-  help: `backlog-sync: brings Redmine issues into Backlog.md tasks.
+  help: `backlog-sync: a task board for the terminal, in step with Redmine.
 
+Tasks (Markdown files in the project's backlog folder):
+  backlog-sync init            prepares this folder to hold tasks
+  backlog-sync board           shows the board (--all: every finished task)
+  backlog-sync show 3          shows a task
+  backlog-sync new "Title"     creates one; takes --text --status --priority --label --parent
+  backlog-sync edit 3          changes it; takes --title --text --status --priority --label --remove-label
+  backlog-sync move 3 Done     moves it to a status
+  backlog-sync archive 3       takes it off the board (the file is kept)
+
+Redmine:
   backlog-sync issues.csv      reads a CSV Redmine exported (never writes to Redmine)
   backlog-sync                 reads Redmine's API; needs --url, --project and REDMINE_API_KEY
   backlog-sync help            shows this help
 
-What it does:
+What the sync does:
   - creates a task for each issue, and updates its title, status, priority and description
   - puts the type as a label, and subtasks under their parent
   - asks which side to keep when both changed the same field
-  - lists what you changed in Backlog.md, to copy into Redmine by hand
+  - lists what you changed in your tasks, to copy into Redmine by hand
   - with --mode both, sends your changes and new tasks to Redmine
   - never deletes anything, on either side
-Each folder is connected to one Redmine project. To see the board: backlog board
+Each folder is connected to one Redmine project.
 
-Run it inside a project with Backlog.md. Options are remembered for the project:
+Options when syncing, remembered for the project:
   --url <url>                  Redmine's URL; with a CSV, tasks link to it instead of "#12"
   --project <id>               the project's identifier, as in its URL (API)
   --mode read|both             read: only from Redmine (default); both: also to Redmine (API)
   --assigned all|me            every issue, or only those assigned to you (API)
   --format textile|markdown    how your Redmine writes descriptions (default: textile)
   --types on|off               the type as a label, and subtasks under their parent (default: on)
-  --status "Resolved=Done"     where a Redmine status goes; can be repeated
+  --status "Resolved=Done"     which of your statuses a Redmine status goes to; can be repeated
   --priority "Urgent=High"     the same for a priority; "Urgent=" leaves it alone
 
 Only for this run:
   --dry-run                    says what it would do, and changes nothing
   --config                     shows (and saves) the project's settings, without syncing
-  --backlog <path>             the backlog executable, when it is not on PATH
   --lang en|es                 the language of the messages
   --help, --version
 
 The API key is read from the REDMINE_API_KEY environment variable, and is never saved or shown.`,
-  badOption: (name, value) => `${name}: \u201C${value}\u201D is not valid. See backlog-sync --help.`,
+  badOption: (name, value2) => `${name}: \u201C${value2}\u201D is not valid. See backlog-sync --help.`,
   oneFile: "Give one CSV file only.",
   csvBoth: "A CSV is read only: --mode both needs the API.",
-  noBacklog: "The backlog CLI was not found. Install it with: npm i -g backlog.md (or give its path with --backlog).",
-  noProjectHere: "There is no Backlog.md project here. Go to the project\u2019s folder, or run: backlog init",
+  noBacklog: "The program given with --backlog could not be started.",
+  noProjectHere: "There are no tasks in this folder yet. Go to your project\u2019s folder, or prepare this one with: backlog-sync init",
   badState: (file, why) => `Could not read what was kept of this project (${file}): ${why}`,
-  noList: (why) => `Backlog.md did not list the tasks: ${why}`,
+  noList: (why) => `The tasks could not be read: ${why}`,
   needUrl: "Reading the API needs Redmine\u2019s URL: backlog-sync --url https://redmine.example.com --project my-app\nWith no API key, export the issues to CSV and run: backlog-sync issues.csv",
   needProject: "The project\u2019s identifier is missing: --project my-app (as in its URL).",
   needKey: "The API key is missing. Put it in the REDMINE_API_KEY environment variable (Redmine: My account \u2192 API access key).\nWith no key, export the issues to CSV and run: backlog-sync issues.csv",
@@ -1520,9 +1825,9 @@ The API key is read from the REDMINE_API_KEY environment variable, and is never 
   bothOn: (n) => `Both ways: your changes and new tasks will be sent to Redmine. The ${n} tasks with no issue there are now will not.`,
   mapStatus: "Statuses",
   mapPriority: "Priorities",
-  mapHint: 'Change one with --status "Redmine=Backlog.md" or --priority "Redmine=Backlog.md".',
+  mapHint: 'Change one with --status "Redmine=yours" or --priority "Redmine=yours".',
   leftAlone: "(left alone)",
-  noSuchStatus: (name, list) => `\u201C${name}\u201D is not in Backlog.md. There is: ${list}.`,
+  noSuchStatus: (name, list) => `\u201C${name}\u201D does not exist. There is: ${list}.`,
   notInRedmine: (name) => `No issue read has \u201C${name}\u201D: check how it is written in Redmine.`,
   created: "new",
   updated: "updated",
@@ -1533,61 +1838,89 @@ The API key is read from the REDMINE_API_KEY environment variable, and is never 
   away: (keys) => `Their task is archived or completed, so it was left alone: ${keys}.`,
   notTaken: (key, status) => `Redmine did not take the status \u201C${status}\u201D for #${key} (its workflow may not allow it).`,
   conflict: (key, task, field) => `#${key} (${task}): the ${field} changed on both sides`,
-  ask: "  [r] use Redmine\u2019s   [b] keep Backlog.md\u2019s   [Enter] decide later: ",
+  ask: "  [r] use Redmine\u2019s   [t] keep your task\u2019s   [Enter] decide later: ",
   remoteAnswer: "r",
-  localAnswer: "b",
+  localAnswer: "t",
   pending: "Conflicts left to settle (neither side was changed):",
   pendingHint: "Run it again in an interactive terminal to choose.",
-  differs: "Changed in Backlog.md, to copy into Redmine by hand:",
-  descriptionDiffers: (task) => `description changed (see: backlog task view ${task})`,
+  differs: "Changed in your tasks, to copy into Redmine by hand:",
+  descriptionDiffers: (task) => `description changed (see: backlog-sync show ${task})`,
   done: (n) => `${n.read} issues read \xB7 ${n.created} tasks created \xB7 ${n.updated} updated${n.sent ? ` \xB7 ${n.sent} sent to Redmine` : ""} \xB7 ${n.conflicts} conflicts left`,
   dryRun: "Dry run: nothing was changed.",
   settings: "Settings",
   keptIn: "Kept in",
   keySet: "set",
-  keyMissing: "not set"
+  keyMissing: "not set",
+  yourTask: "Your task",
+  none: "(none)",
+  more: (n) => `${n} earlier (board --all)`,
+  isArchived: "archived",
+  fieldStatus: "Status",
+  fieldPriority: "Priority",
+  fieldLabels: "Labels",
+  fieldParent: "Parent",
+  fieldChildren: "Subtasks",
+  fieldRefs: "References",
+  fieldFile: "File",
+  ready: (folder) => `Ready: tasks will be kept in ${folder}. Next: backlog-sync new "Title", or backlog-sync issues.csv`,
+  already: (folder) => `This project already keeps tasks in ${folder}.`,
+  badWords: (command) => `backlog-sync ${command}: that is not how it is used. See backlog-sync help.`,
+  noTask: (id) => id ? `There is no task \u201C${id}\u201D.` : "Say which task, for example: backlog-sync show 3",
+  archivedTask: (id) => `${id} is archived, so it cannot be changed.`,
+  noTitle: "A task needs a title.",
+  fileThere: (file) => `There is already a file ${file}; nothing was changed.`,
+  unread: (files) => `Not task files, or damaged; left alone: ${files}`
 };
 var es2 = {
-  help: `backlog-sync: trae las peticiones de Redmine a tareas de Backlog.md.
+  help: `backlog-sync: un tablero de tareas en la terminal, al d\xEDa con Redmine.
 
+Tareas (archivos Markdown en la carpeta backlog del proyecto):
+  backlog-sync init            prepara esta carpeta para guardar tareas
+  backlog-sync board           muestra el tablero (--all: todas las terminadas)
+  backlog-sync show 3          muestra una tarea
+  backlog-sync new "T\xEDtulo"    crea una; admite --text --status --priority --label --parent
+  backlog-sync edit 3          la cambia; admite --title --text --status --priority --label --remove-label
+  backlog-sync move 3 Done     la mueve a un estado
+  backlog-sync archive 3       la quita del tablero (el archivo se conserva)
+
+Redmine:
   backlog-sync issues.csv      lee un CSV exportado por Redmine (nunca escribe en Redmine)
   backlog-sync                 lee la API de Redmine; necesita --url, --project y REDMINE_API_KEY
   backlog-sync help            muestra esta ayuda
 
-Qu\xE9 hace:
+Qu\xE9 hace la sincronizaci\xF3n:
   - crea una tarea por petici\xF3n, y actualiza su t\xEDtulo, estado, prioridad y descripci\xF3n
   - pone el tipo como etiqueta, y las subtareas bajo su padre
   - pregunta con qu\xE9 lado quedarse si el mismo campo cambi\xF3 en los dos
-  - lista lo que cambiaste en Backlog.md, para pasarlo a mano a Redmine
+  - lista lo que cambiaste en tus tareas, para pasarlo a mano a Redmine
   - con --mode both, env\xEDa a Redmine tus cambios y las tareas nuevas
   - nunca borra nada, en ning\xFAn lado
-Cada carpeta se conecta a un proyecto de Redmine. Para ver el tablero: backlog board
+Cada carpeta se conecta a un proyecto de Redmine.
 
-Ejec\xFAtalo dentro de un proyecto con Backlog.md. Estas opciones se recuerdan para el proyecto:
+Opciones al sincronizar, que se recuerdan para el proyecto:
   --url <url>                  la URL de Redmine; con un CSV, las tareas enlazan a ella en vez de a "#12"
   --project <id>               el identificador del proyecto, como en su URL (API)
   --mode read|both             read: solo desde Redmine (por defecto); both: tambi\xE9n hacia Redmine (API)
   --assigned all|me            todas las peticiones, o solo las asignadas a ti (API)
   --format textile|markdown    c\xF3mo escribe tu Redmine las descripciones (por defecto: textile)
   --types on|off               el tipo como etiqueta, y las subtareas bajo su padre (por defecto: on)
-  --status "Resuelta=Done"     a d\xF3nde va un estado de Redmine; se puede repetir
+  --status "Resuelta=Done"     a cu\xE1l de tus estados va uno de Redmine; se puede repetir
   --priority "Urgente=High"    lo mismo con una prioridad; "Urgente=" no la toca
 
 Solo para esta vez:
   --dry-run                    dice lo que har\xEDa, sin cambiar nada
   --config                     muestra (y guarda) la configuraci\xF3n del proyecto, sin sincronizar
-  --backlog <ruta>             el ejecutable backlog, si no est\xE1 en el PATH
   --lang en|es                 el idioma de los mensajes
   --help, --version
 
 La clave de API se lee de la variable de entorno REDMINE_API_KEY; nunca se guarda ni se muestra.`,
-  badOption: (name, value) => `${name}: \xAB${value}\xBB no es v\xE1lido. Mira backlog-sync --help.`,
+  badOption: (name, value2) => `${name}: \xAB${value2}\xBB no es v\xE1lido. Mira backlog-sync --help.`,
   oneFile: "Indica un solo archivo CSV.",
   csvBoth: "Un CSV es de solo lectura: --mode both necesita la API.",
-  noBacklog: "No se encontr\xF3 la CLI backlog. Inst\xE1lala con: npm i -g backlog.md (o indica su ruta con --backlog).",
-  noProjectHere: "Aqu\xED no hay ning\xFAn proyecto de Backlog.md. Ve a la carpeta del proyecto, o ejecuta: backlog init",
+  noBacklog: "No se pudo iniciar el programa indicado con --backlog.",
+  noProjectHere: "Esta carpeta a\xFAn no tiene tareas. Ve a la de tu proyecto, o prepara esta con: backlog-sync init",
   badState: (file, why) => `No se pudo leer lo guardado de este proyecto (${file}): ${why}`,
-  noList: (why) => `Backlog.md no devolvi\xF3 la lista de tareas: ${why}`,
+  noList: (why) => `No se pudieron leer las tareas: ${why}`,
   needUrl: "Para leer la API hace falta la URL de Redmine: backlog-sync --url https://redmine.example.com --project mi-app\nSin clave de API, exporta las peticiones a CSV y ejecuta: backlog-sync issues.csv",
   needProject: "Falta el identificador del proyecto: --project mi-app (como en su URL).",
   needKey: "Falta la clave de API. Ponla en la variable de entorno REDMINE_API_KEY (Redmine: Mi cuenta \u2192 Clave de acceso de la API).\nSin clave, exporta las peticiones a CSV y ejecuta: backlog-sync issues.csv",
@@ -1598,9 +1931,9 @@ La clave de API se lee de la variable de entorno REDMINE_API_KEY; nunca se guard
   bothOn: (n) => `Bidireccional: tus cambios y las tareas nuevas se enviar\xE1n a Redmine. Las ${n} tareas sin petici\xF3n que hay ahora, no.`,
   mapStatus: "Estados",
   mapPriority: "Prioridades",
-  mapHint: 'Cambia una con --status "Redmine=Backlog.md" o --priority "Redmine=Backlog.md".',
+  mapHint: 'Cambia una con --status "Redmine=tuyo" o --priority "Redmine=tuya".',
   leftAlone: "(no se toca)",
-  noSuchStatus: (name, list) => `\xAB${name}\xBB no existe en Backlog.md. Hay: ${list}.`,
+  noSuchStatus: (name, list) => `\xAB${name}\xBB no existe. Hay: ${list}.`,
   notInRedmine: (name) => `Ninguna petici\xF3n le\xEDda tiene \xAB${name}\xBB: revisa c\xF3mo se escribe en Redmine.`,
   created: "nueva",
   updated: "actualizada",
@@ -1611,19 +1944,38 @@ La clave de API se lee de la variable de entorno REDMINE_API_KEY; nunca se guard
   away: (keys) => `Su tarea est\xE1 archivada o completada, as\xED que no se toc\xF3: ${keys}.`,
   notTaken: (key, status) => `Redmine no acept\xF3 el estado \xAB${status}\xBB para #${key} (puede que su flujo de trabajo no lo permita).`,
   conflict: (key, task, field) => `#${key} (${task}): ${field} cambi\xF3 en los dos lados`,
-  ask: "  [r] usar lo de Redmine   [b] conservar lo de Backlog.md   [Intro] decidir luego: ",
+  ask: "  [r] usar lo de Redmine   [t] conservar lo de tu tarea   [Intro] decidir luego: ",
   remoteAnswer: "r",
-  localAnswer: "b",
+  localAnswer: "t",
   pending: "Conflictos sin resolver (no se toc\xF3 ninguno de los dos lados):",
   pendingHint: "Vuelve a ejecutarlo en una terminal interactiva para elegir.",
-  differs: "Cambiado en Backlog.md, para pasar a mano a Redmine:",
-  descriptionDiffers: (task) => `descripci\xF3n cambiada (mira: backlog task view ${task})`,
+  differs: "Cambiado en tus tareas, para pasar a mano a Redmine:",
+  descriptionDiffers: (task) => `descripci\xF3n cambiada (mira: backlog-sync show ${task})`,
   done: (n) => `${n.read} peticiones le\xEDdas \xB7 ${n.created} tareas creadas \xB7 ${n.updated} actualizadas${n.sent ? ` \xB7 ${n.sent} enviadas a Redmine` : ""} \xB7 ${n.conflicts} conflictos pendientes`,
   dryRun: "Simulaci\xF3n: no se cambi\xF3 nada.",
   settings: "Configuraci\xF3n",
   keptIn: "Guardada en",
   keySet: "puesta",
-  keyMissing: "sin poner"
+  keyMissing: "sin poner",
+  yourTask: "Tu tarea",
+  none: "(ninguna)",
+  more: (n) => `${n} anteriores (board --all)`,
+  isArchived: "archivada",
+  fieldStatus: "Estado",
+  fieldPriority: "Prioridad",
+  fieldLabels: "Etiquetas",
+  fieldParent: "Padre",
+  fieldChildren: "Subtareas",
+  fieldRefs: "Referencias",
+  fieldFile: "Archivo",
+  ready: (folder) => `Listo: las tareas se guardar\xE1n en ${folder}. Ahora: backlog-sync new "T\xEDtulo", o backlog-sync issues.csv`,
+  already: (folder) => `Este proyecto ya guarda tareas en ${folder}.`,
+  badWords: (command) => `backlog-sync ${command}: as\xED no se usa. Mira backlog-sync help.`,
+  noTask: (id) => id ? `No hay ninguna tarea \xAB${id}\xBB.` : "Indica qu\xE9 tarea, por ejemplo: backlog-sync show 3",
+  archivedTask: (id) => `${id} est\xE1 archivada, as\xED que no se puede cambiar.`,
+  noTitle: "Una tarea necesita un t\xEDtulo.",
+  fileThere: (file) => `Ya existe un archivo ${file}; no se cambi\xF3 nada.`,
+  unread: (files) => `No son archivos de tareas, o est\xE1n da\xF1ados; no se tocan: ${files}`
 };
 var texts = (language) => ({ en: en2, es: es2 })[language];
 
@@ -1675,7 +2027,7 @@ async function sync(input) {
   const result = { created: 0, updated: 0, sent: 0 };
   const startedAt = (/* @__PURE__ */ new Date()).toISOString();
   const tasks = await listTasks(backlog, t);
-  const byId = new Map(tasks.map((task) => [task.id, task]));
+  const byId2 = new Map(tasks.map((task) => [task.id, task]));
   const skipped = /* @__PURE__ */ new Set();
   const away = [];
   const drop = (key) => {
@@ -1686,7 +2038,7 @@ async function sync(input) {
   await each(source.items, async (item) => {
     const link = links[item.key];
     if (!link) return;
-    const task = byId.get(link.taskId);
+    const task = byId2.get(link.taskId);
     if (task) {
       if (link.needsRef && !isDryRun && (await backlog(args.addRef(task.id, item.url))).ok) delete link.needsRef;
       else if (!link.needsRef && !task.references.some((ref) => namesIssue(ref, item.key))) drop(item.key);
@@ -1717,7 +2069,7 @@ async function sync(input) {
   const local = new Map(tasks.map((task) => [task.id, { id: task.id, references: task.references, fields: fieldsOf(task) }]));
   await each(source.items, async (item) => {
     const link = links[item.key];
-    const task = link && byId.get(link.taskId);
+    const task = link && byId2.get(link.taskId);
     if (!link || !task || skipped.has(item.key)) return;
     const mine = local.get(task.id);
     mine.fields.title = settle(task.title, item.fields.title, link.base.title);
@@ -1762,9 +2114,9 @@ async function sync(input) {
   const next = {};
   for (const item of items) {
     const old = links[item.key];
-    const now = planned.links[item.key];
-    if (!old || !now?.taskId) continue;
-    const agreed = { ...now.base };
+    const now2 = planned.links[item.key];
+    if (!old || !now2?.taskId) continue;
+    const agreed = { ...now2.base };
     for (const field of FIELDS) {
       const isAbsent = item.skip?.includes(field) || field === "priority" && item.fields.priority === null;
       if (isAbsent || pending.get(item.key)?.has(field)) Object.assign(agreed, { [field]: old.base[field] });
@@ -1828,7 +2180,7 @@ async function sync(input) {
         continue;
       }
       const parentTask = isStructured && parentKey ? links[parentKey]?.taskId : void 0;
-      const parent = parentTask && byId.has(parentTask) ? parentTask : void 0;
+      const parent = parentTask && byId2.has(parentTask) ? parentTask : void 0;
       const under = isStructured && parentKey && (parent || isDryRun && byKey.has(parentKey)) ? ` \u21B3 ${parent ?? `#${parentKey}`}` : "";
       let id = "";
       if (!isDryRun) {
@@ -1842,7 +2194,7 @@ async function sync(input) {
         }
         id = `${made} `;
         links[key] = { taskId: made, base: fields, ...label ? { type: label } : {} };
-        byId.set(made, { title: fields.title });
+        byId2.set(made, { title: fields.title });
         local.set(made, { id: made, references: [action.url], fields: { ...fields } });
       }
       result.created++;
@@ -1892,7 +2244,7 @@ async function sync(input) {
       const label = labelOf(item.type);
       const link = links[item.key];
       if (!label || !link?.taskId || link.type === label) continue;
-      if (!byId.get(link.taskId)?.labels?.includes(label)) {
+      if (!byId2.get(link.taskId)?.labels?.includes(label)) {
         const run2 = await backlog(args.swapLabel(link.taskId, link.type, label));
         if (!run2.ok) {
           fail(shared.localFailed(link.taskId, errorLine(run2.stderr, "?")));
@@ -1906,7 +2258,7 @@ async function sync(input) {
   const conflicts = [];
   for (const conflict of planned.conflicts) {
     const { key, taskId, field } = conflict;
-    const side = isDryRun ? null : await input.ask(conflict, byId.get(taskId)?.title ?? "");
+    const side = isDryRun ? null : await input.ask(conflict, byId2.get(taskId)?.title ?? "");
     let isSettled = false;
     if (side === "remote") isSettled = await updateLocal(key, taskId, { [field]: conflict.remote ?? "" });
     else if (side === "local" && mode === "read") {
@@ -1925,29 +2277,129 @@ async function sync(input) {
     if (!link || !mine) continue;
     for (const field of FIELDS) {
       if (item.skip?.includes(field) || field === "priority" && item.fields.priority === null) continue;
-      const value = mine.fields[field];
-      if (value === void 0 || same2(value, item.fields[field])) continue;
+      const value2 = mine.fields[field];
+      if (value2 === void 0 || same2(value2, item.fields[field])) continue;
       if (field === "description") dirty.add(item.key);
       if (mode === "both" || conflicts.some((one) => one.key === item.key && one.field === field)) continue;
-      differs.push(`#${item.key}: ${describe(field, value, item, link.taskId)}`);
+      differs.push(`#${item.key}: ${describe(field, value2, item, link.taskId)}`);
     }
   }
-  function describe(field, value, item, taskId) {
-    if (field === "title") return `${shared.fieldNames.title} \xAB${item.fields.title}\xBB \u2192 \xAB${value}\xBB`;
+  function describe(field, value2, item, taskId) {
+    if (field === "title") return `${shared.fieldNames.title} \xAB${item.fields.title}\xBB \u2192 \xAB${value2}\xBB`;
     if (field === "description") return t.descriptionDiffers(taskId);
     const kind = field === "status" ? "status" : "priority";
     const meta = source.meta[item.key];
     const list = field === "status" ? source.statuses : source.priorities;
     const from = list.find((one) => one.id === (field === "status" ? meta?.statusId : meta?.priorityId))?.name ?? item.fields[field] ?? "";
-    const to = Object.entries(source.names[kind]).filter(([, target]) => target.toLowerCase() === value?.toLowerCase());
-    const change2 = `${from} \u2192 ${to.length > 0 ? to.map(([name]) => name).join(" / ") : value ?? shared.empty}`;
-    return `${field === "status" ? "" : `${shared.fieldNames.priority} `}${change2} \xB7 ${taskId} ${byId.get(taskId)?.title ?? ""}`;
+    const to = Object.entries(source.names[kind]).filter(([, target]) => target.toLowerCase() === value2?.toLowerCase());
+    const change2 = `${from} \u2192 ${to.length > 0 ? to.map(([name]) => name).join(" / ") : value2 ?? shared.empty}`;
+    return `${field === "status" ? "" : `${shared.fieldNames.priority} `}${change2} \xB7 ${taskId} ${byId2.get(taskId)?.title ?? ""}`;
   }
   if (!isDryRun) {
     state.dirty = [...dirty];
     state.lastSync = startedAt;
   }
   return { ...result, conflicts, differs, warnings, isPartial };
+}
+
+// tasks.ts
+var COMMANDS = ["board", "show", "new", "edit", "move", "archive"];
+var widthOf = (text2) => [...text2].reduce((n, c) => n + (new RegExp("\\p{M}|\\u200d|\\ufe0f", "u").test(c) ? 0 : new RegExp("[\\u1100-\\u115f\\u2e80-\\ua4cf\\uac00-\\ud7a3\\uf900-\\ufaff\\uff00-\\uff60]|\\p{Extended_Pictographic}", "u").test(c) ? 2 : 1), 0);
+var pad = (text2, width) => text2 + " ".repeat(Math.max(0, width - widthOf(text2)));
+function wrap(text2, width, most) {
+  const lines = [];
+  let line = "";
+  for (const word of text2.split(/\s+/)) {
+    let rest = word;
+    if (line && widthOf(`${line} ${rest}`) <= width) {
+      line += ` ${rest}`;
+      continue;
+    }
+    if (line) lines.push(line);
+    while (widthOf(rest) > width) {
+      let part = "";
+      for (const c of rest) {
+        if (widthOf(part + c) > width) break;
+        part += c;
+      }
+      if (!part) break;
+      lines.push(part);
+      rest = rest.slice(part.length);
+    }
+    line = rest;
+  }
+  if (line) lines.push(line);
+  if (lines.length <= most) return lines;
+  const last = [...lines[most - 1] ?? ""];
+  while (widthOf(last.join("")) >= width) last.pop();
+  return [...lines.slice(0, most - 1), `${last.join("")}\u2026`];
+}
+var DONE = 10;
+function board(tasks, statuses, width, t, isAll = false) {
+  const all = [.../* @__PURE__ */ new Set([...statuses, ...tasks.map((one) => one.status)])];
+  const groups = all.map((status) => ({ status, tasks: tasks.filter((one) => one.status === status).sort((a, b) => a.ordinal - b.ordinal || byId(a.id, b.id)) }));
+  const final = groups.find((one) => one.status === statuses.at(-1));
+  const hidden = final && !isAll ? Math.max(0, final.tasks.length - DONE) : 0;
+  const total = new Map(groups.map((group) => [group, group.tasks.length]));
+  if (final && hidden > 0) final.tasks = final.tasks.slice(hidden);
+  const more = (group) => group === final && hidden > 0 ? [t.more(hidden)] : [];
+  const mark = (task) => `${task.id}${task.priority ? ` \xB7 ${task.priority}` : ""}`;
+  const head = (group) => `${group.status} (${total.get(group)})`;
+  const column = Math.min(44, Math.floor((width - 3 * (all.length - 1)) / all.length));
+  if (column < 20) {
+    return groups.map((group) => [head(group), ...more(group).map((line) => `  ${line}`), ...group.tasks.map((task) => `  ${mark(task)}  ${task.title}`), ...group.tasks.length === 0 ? [`  ${t.none}`] : []].join("\n")).join("\n\n");
+  }
+  const columns = groups.map((group) => [
+    ...wrap(head(group), column, 1),
+    "\u2500".repeat(column),
+    ...more(group).flatMap((line) => [...wrap(line, column, 2), ""]),
+    ...group.tasks.flatMap((task) => [
+      ...wrap(mark(task), column, 1),
+      ...wrap(task.title, column, 2),
+      ...task.labels.length > 0 ? wrap(`[${task.labels.join(", ")}]`, column, 1) : [],
+      ""
+    ])
+  ]);
+  const height = Math.max(...columns.map((one) => one.length));
+  return Array.from({ length: height }, (_, i) => columns.map((one) => pad(one[i] ?? "", column)).join(" \u2502 ").trimEnd()).join("\n").replace(/[\s│]+$/, "");
+}
+function show(task, all, t) {
+  const children = all.filter((one) => one.parentTaskId === task.id);
+  const lines = [
+    [t.fieldStatus, task.status + (task.archived ? ` (${t.isArchived})` : "")],
+    [t.fieldPriority, task.priority],
+    [t.fieldLabels, task.labels.join(", ")],
+    [t.fieldParent, task.parentTaskId],
+    [t.fieldChildren, children.map((one) => `${one.id} ${one.title}`).join(" \xB7 ")],
+    [t.fieldRefs, task.references.join(", ")],
+    [t.fieldFile, task.file]
+  ];
+  return [`${task.id} ${task.title}`, ...lines.filter(([, text2]) => text2).map(([name, text2]) => `  ${name}: ${text2}`), ...task.description ? ["", task.description] : []].join("\n");
+}
+function runCommand(command, words, options, store, width, t) {
+  const [first = "", ...rest] = words;
+  if (command === "board") return board(store.list(), store.statuses, width, t, options.all);
+  if (!first) throw new Refused(command === "new" ? { kind: "title" } : { kind: "task", value: "" });
+  if (command === "show") return show(store.find(first), store.list(), t);
+  if (command === "new") {
+    const { status: status2, priority, text: text2, label, parent } = options;
+    const made = store.create({ title: words.join(" "), status: status2, priority, description: text2, labels: label, parent });
+    return `+ ${made.id} ${made.title} [${made.status}]`;
+  }
+  if (command === "archive") {
+    const task2 = store.archive(first);
+    return `${task2.id} ${task2.title}: ${t.isArchived}`;
+  }
+  const status = command === "move" ? rest.join(" ") : options.status;
+  const task = store.edit(first, {
+    status,
+    title: options.title,
+    priority: options.priority,
+    description: options.text,
+    addLabels: options.label,
+    removeLabels: options["remove-label"]
+  });
+  return `~ ${task.id} ${task.title} [${task.status}]`;
 }
 
 // main.ts
@@ -1965,6 +2417,12 @@ var OPTIONS = {
   types: { type: "string" },
   status: { type: "string", multiple: true },
   priority: { type: "string", multiple: true },
+  title: { type: "string" },
+  text: { type: "string" },
+  parent: { type: "string" },
+  label: { type: "string", multiple: true },
+  "remove-label": { type: "string", multiple: true },
+  all: { type: "boolean" },
   "dry-run": { type: "boolean" },
   config: { type: "boolean" },
   backlog: { type: "string" },
@@ -1977,19 +2435,17 @@ function languageOf(option) {
   const { LC_ALL, LC_MESSAGES, LANG } = process.env;
   return detectLanguage({ option, lcAll: LC_ALL, lcMessages: LC_MESSAGES, lang: LANG, intl: Intl.DateTimeFormat().resolvedOptions().locale });
 }
-function findRoot() {
-  const config = configCandidates(process.cwd(), 64).find((file) => existsSync2(file));
-  if (!config) return void 0;
-  const folder = path4.dirname(config);
-  return /^\.?backlog$/.test(path4.basename(folder)) && /^config\./.test(path4.basename(config)) ? path4.dirname(folder) : folder;
+function rootOf(config) {
+  const folder = path5.dirname(config);
+  return /^\.?backlog$/.test(path5.basename(folder)) && /^config\./.test(path5.basename(config)) ? path5.dirname(folder) : folder;
 }
 function change(settings, options, order, levels, t) {
   const next = { ...settings, statusMap: { ...settings.statusMap }, priorityMap: { ...settings.priorityMap } };
   const pick = (name, values) => {
-    const value = options[name];
-    if (value === void 0) return void 0;
-    if (!Object.hasOwn(values, value)) throw new Problem(t.badOption(`--${name}`, value));
-    return values[value];
+    const value2 = options[name];
+    if (value2 === void 0) return void 0;
+    if (!Object.hasOwn(values, value2)) throw new Problem(t.badOption(`--${name}`, value2));
+    return values[value2];
   };
   if (options.url !== void 0) {
     const url = normalizeUrl(options.url);
@@ -2029,6 +2485,22 @@ function excerpt(text2, other, empty) {
   const lines = mine.slice(start, start + 8);
   return [...start > 0 ? ["\u2026"] : [], ...lines, ...start + 8 < mine.length ? ["\u2026"] : []].join("\n               ");
 }
+function runOne(command, words, options, store, t) {
+  if (command === "board" && words.length > 0 || ["show", "edit", "archive"].includes(command) && words.length > 1 || command === "move" && words.length === 1) {
+    throw new Problem(t.badWords(command));
+  }
+  try {
+    say(runCommand(command, words, { ...options, status: options.status?.at(-1), priority: options.priority?.at(-1) }, store, process.stdout.columns ?? 100, t));
+  } catch (error) {
+    if (!(error instanceof Refused)) throw error;
+    const { reason } = error;
+    throw new Problem(
+      reason.kind === "status" || reason.kind === "priority" ? t.noSuchStatus(reason.value, reason.list.join(", ")) : reason.kind === "task" ? t.noTask(reason.value) : reason.kind === "archived" ? t.archivedTask(reason.value) : reason.kind === "file" ? t.fileThere(reason.value) : t.noTitle
+    );
+  }
+  if (store.unread.size > 0) complain(`! ${t.unread([...store.unread].join(", "))}`);
+  return 0;
+}
 async function main() {
   let parsed;
   try {
@@ -2044,22 +2516,27 @@ async function main() {
   if (options.help || positionals.length === 1 && positionals[0] === "help") return say(t.help), 0;
   if (options.version) return say(version), 0;
   if (options.lang !== void 0 && !["en", "es"].includes(options.lang)) throw new Problem(t.badOption("--lang", options.lang));
-  if (positionals.length > 1) throw new Problem(t.oneFile);
-  const file = positionals[0];
+  const first = positionals[0];
+  const command = COMMANDS.find((one) => one === first);
+  if (!command && first !== "init" && positionals.length > 1) throw new Problem(t.oneFile);
+  const file = first;
   if (file !== void 0 && options.mode === "both") throw new Problem(t.csvBoth);
-  const root = findRoot();
-  if (!root) throw new Problem(t.noProjectHere);
-  const { OS, APPDATA, USERPROFILE } = process.env;
-  let start;
-  for (const one of startsFor(options.backlog, candidates({ os: OS, appData: APPDATA, userProfile: USERPROFILE }))) {
-    if ((await run([...one, ...args.version()], 3e4)).ok) {
-      start = one;
-      break;
-    }
+  const config = configCandidates(process.cwd(), 64).find((one) => existsSync3(one));
+  if (first === "init") {
+    if (positionals.length > 1) throw new Problem(t.badWords("init"));
+    if (config) return say(t.already(path5.dirname(config))), 0;
+    return say(t.ready(path5.dirname(initProject(process.cwd(), DEFAULT_STATUSES)))), 0;
   }
-  if (!start) throw new Problem(t.noBacklog);
-  const command = start;
-  const backlog = (argv) => run([...command, ...argv]);
+  if (!config) throw new Problem(t.noProjectHere);
+  const root = rootOf(config);
+  const store = openStore(config);
+  if (command) return runOne(command, positionals.slice(1), options, store, t);
+  let backlog = engine(store);
+  if (options.backlog !== void 0) {
+    const start = startsFor(options.backlog);
+    if (!start || !(await run([...start, ...args.version()], 3e4)).ok) throw new Problem(t.noBacklog);
+    backlog = (argv) => run([...start, ...argv]);
+  }
   const listed = await backlog(args.statuses());
   if (!listed.ok) throw new Problem(classify(listed.stderr) === "not-initialized" ? t.noProjectHere : t.noList(errorLine(listed.stderr, "?")));
   const order = parseStatuses(listed.stdout);
@@ -2084,7 +2561,7 @@ async function main() {
   if (options.config) {
     const { url, project, mode, onlyMine, textFormat, structure, statusMap, priorityMap } = state.settings;
     say(`${t.settings}:`);
-    for (const [name, value] of Object.entries({
+    for (const [name, value2] of Object.entries({
       url,
       project,
       mode,
@@ -2093,7 +2570,7 @@ async function main() {
       types: structure === false ? "off" : "on",
       REDMINE_API_KEY: process.env.REDMINE_API_KEY ? t.keySet : t.keyMissing
     }))
-      say(`  ${name}: ${value || "-"}`);
+      say(`  ${name}: ${value2 || "-"}`);
     for (const line of mappingLines({ status: statusMap, priority: priorityMap }, t)) say(`  ${line}`);
     say(`${t.keptIn}: ${kept}`);
     return 0;
@@ -2122,7 +2599,7 @@ async function main() {
     say();
     say(`${t.conflict(conflict.key, `${conflict.taskId} ${title}`, shared.fieldNames[conflict.field] ?? conflict.field)}`);
     say(`  Redmine:     ${excerpt(conflict.remote, conflict.local, shared.empty)}`);
-    say(`  Backlog.md:  ${excerpt(conflict.local, conflict.remote, shared.empty)}`);
+    say(`  ${`${t.yourTask}:`.padEnd(12)} ${excerpt(conflict.local, conflict.remote, shared.empty)}`);
     for (; ; ) {
       const answer = (await Promise.race([terminal.question(t.ask), closed]))?.trim().toLowerCase();
       if (!answer) return null;
@@ -2141,7 +2618,7 @@ async function main() {
     say();
     say(t.pending);
     for (const one of result.conflicts) {
-      const values = one.field === "description" ? "" : `: Redmine \xAB${one.remote ?? ""}\xBB \xB7 Backlog.md \xAB${one.local ?? ""}\xBB`;
+      const values = one.field === "description" ? "" : `: Redmine \xAB${one.remote ?? ""}\xBB \xB7 ${t.yourTask} \xAB${one.local ?? ""}\xBB`;
       say(`  #${one.key} (${one.taskId}) ${shared.fieldNames[one.field]}${values}`);
     }
     if (!terminal) say(`  ${t.pendingHint}`);
@@ -2151,6 +2628,7 @@ async function main() {
     say(t.differs);
     for (const line of result.differs) say(`  ${line}`);
   }
+  if (store.unread.size > 0) result.warnings.push(t.unread([...store.unread].join(", ")));
   say();
   for (const line of result.warnings) complain(`! ${line}`);
   say(t.done({ read: source.items.length, ...result, conflicts: result.conflicts.length }));

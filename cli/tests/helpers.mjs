@@ -1,5 +1,6 @@
-// A project with the real backlog CLI (the devDependency, or BACKLOG_BIN),
-// and the built command run in it. All data here is made up.
+// A project the real backlog CLI (the devDependency, or BACKLOG_BIN) makes,
+// reads and edits, while the built command works in it with its own store: each
+// must take the other's files. With ENGINE=cli the command runs that CLI too. All data here is made up.
 import { execFileSync, spawn } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
@@ -11,7 +12,9 @@ const here = path.dirname(fileURLToPath(import.meta.url))
 export const COMMAND = path.resolve(here, '../../dist/backlog-sync.mjs')
 export const BACKLOG = process.env.BACKLOG_BIN ?? path.resolve(here, '../node_modules/backlog.md/cli.js')
 
-export function project(t) {
+export const ENGINE = process.env.ENGINE === 'cli' ? ['--backlog', BACKLOG] : []
+
+export function project(t, { isBare = false } = {}) {
   const folder = mkdtempSync(path.join(tmpdir(), 'backlog-sync-'))
   t.after(() => rmSync(folder, { recursive: true, force: true }))
   const root = path.join(folder, 'demo')
@@ -19,7 +22,7 @@ export function project(t) {
   mkdirSync(root)
   execFileSync('git', ['init', '-q'], { cwd: root })
   const backlog = (...argv) => execFileSync(process.execPath, [BACKLOG, ...argv], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
-  backlog('init', 'Demo', '--defaults')
+  if (!isBare) backlog('init', 'Demo', '--defaults')
   const tasks = () => JSON.parse(backlog('task', 'list', '--json')).tasks
   const env = { ...process.env, BACKLOG_SYNC_HOME: home, REDMINE_API_KEY: '' }
   return {
@@ -32,10 +35,10 @@ export function project(t) {
     view: id => JSON.parse(backlog('task', 'view', id, '--json')).task,
     write: (name, content) => writeFileSync(path.join(root, name), content),
     kept: () => JSON.parse(readFileSync(path.join(home, readdirSync(home)[0]), 'utf8')),
-    sync: (argv, extra = {}) =>
+    sync: (argv, extra = {}, cwd = root) =>
       new Promise(done => {
-        const child = spawn(process.execPath, [COMMAND, '--backlog', BACKLOG, '--lang', 'es', ...argv], {
-          cwd: root,
+        const child = spawn(process.execPath, [COMMAND, ...ENGINE, '--lang', 'es', ...argv], {
+          cwd,
           env: { ...env, ...extra },
           stdio: ['ignore', 'pipe', 'pipe'],
         })

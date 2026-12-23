@@ -1,7 +1,7 @@
 {
   "name": "backlog-sync",
   "version": "0.1.0",
-  "description": "Bring Redmine issues (CSV export or API) into Backlog.md tasks from the terminal (unofficial).",
+  "description": "A task board for the terminal, in step with Redmine (API or CSV export). Tasks are Markdown files; no dependencies.",
   "license": "MIT",
   "homepage": "https://github.com/ezmg/backlog-pane#backlog-sync-in-the-terminal",
   "repository": {

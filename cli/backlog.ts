@@ -1,5 +1,6 @@
-// Finds the backlog CLI and runs it, never through a shell: titles and
-// descriptions come from Redmine, and no shell should read them.
+// Runs the real backlog CLI, for those who have it and ask for it with
+// --backlog; without that, store.ts keeps the tasks. Never through a shell:
+// titles and descriptions come from Redmine, and no shell should read them.
 //
 // On Windows npm installs `backlog` as `backlog.cmd`, which Node cannot start
 // without a shell. The shim only runs a script with Node, so this reads which
@@ -16,7 +17,7 @@ export function shimTarget(shim: string, text: string, paths: Pick<typeof path, 
 }
 
 /** How to start one file: itself, or Node with the script it stands for. */
-function startOf(file: string): string[] | undefined {
+export function startsFor(file: string): string[] | undefined {
   if (/\.[cm]?js$/i.test(file)) return [process.execPath, file]
   if (!/\.(cmd|bat)$/i.test(file)) return [file]
   try {
@@ -25,26 +26,6 @@ function startOf(file: string): string[] | undefined {
   } catch {
     return undefined
   }
-}
-
-/** The commands to try, in order. `fallbacks`: the places the mod looks in too. */
-export function startsFor(configured: string | undefined, fallbacks: string[]): string[][] {
-  if (configured) {
-    const start = startOf(configured)
-    return start ? [start] : []
-  }
-  const starts: string[][] = []
-  if (process.platform === 'win32') {
-    const pathVar = Object.entries(process.env).find(([name]) => name.toUpperCase() === 'PATH')?.[1] ?? ''
-    for (const folder of pathVar.split(';').map(one => one.replace(/^"|"$/g, '')).filter(Boolean)) {
-      for (const name of ['backlog.exe', 'backlog.cmd']) {
-        const file = path.join(folder, name)
-        const start = existsSync(file) ? startOf(file) : undefined
-        if (start) starts.push(start)
-      }
-    }
-  }
-  return [...starts, ...fallbacks.map(one => [one])]
 }
 
 export type Run = { ok: boolean; stdout: string; stderr: string }

@@ -1,4 +1,5 @@
-// backlog-sync: what the pane's "Sync now" does, from any terminal.
+// backlog-sync: tasks in the project's files, and what the pane's "Sync now"
+// does with them, from any terminal. It needs nothing but Node.
 
 import { existsSync } from 'node:fs'
 import path from 'node:path'
@@ -6,7 +7,7 @@ import { createInterface } from 'node:readline/promises'
 import { parseArgs } from 'node:util'
 
 import { version } from '../package.json'
-import { args, candidates, classify, configCandidates, errorLine, parsePriorities, parseStatuses } from '../hooks/cli'
+import { DEFAULT_STATUSES, args, classify, configCandidates, errorLine, parsePriorities, parseStatuses } from '../hooks/cli'
 import { detectLanguage, strings } from '../hooks/i18n'
 import type { Language } from '../hooks/i18n'
 import { normalizeUrl } from '../hooks/redmine'
@@ -16,9 +17,12 @@ import { run, startsFor } from './backlog'
 import { Problem, readApi, readCsv } from './source'
 import type { Maps } from './source'
 import { loadState, saveState, stateFile } from './state'
+import { Refused, engine, initProject, openStore } from './store'
 import { texts } from './strings'
 import { listTasks, sync } from './sync'
 import type { Backlog, Side } from './sync'
+import { COMMANDS, runCommand } from './tasks'
+import type { Command } from './tasks'
 
 /** Text from outside, without the control codes a terminal would obey. */
 const plain = (text: string) => text.replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g, '')
@@ -34,6 +38,12 @@ const OPTIONS = {
   types: { type: 'string' },
   status: { type: 'string', multiple: true },
   priority: { type: 'string', multiple: true },
+  title: { type: 'string' },
+  text: { type: 'string' },
+  parent: { type: 'string' },
+  label: { type: 'string', multiple: true },
+  'remove-label': { type: 'string', multiple: true },
+  all: { type: 'boolean' },
   'dry-run': { type: 'boolean' },
   config: { type: 'boolean' },
   backlog: { type: 'string' },
@@ -51,9 +61,7 @@ function languageOf(option?: string): Language {
 }
 
 /** The project's folder: the one that holds Backlog.md's config, here or above. */
-function findRoot(): string | undefined {
-  const config = configCandidates(process.cwd(), 64).find(file => existsSync(file))
-  if (!config) return undefined
+function rootOf(config: string): string {
   const folder = path.dirname(config)
   return /^\.?backlog$/.test(path.basename(folder)) && /^config\./.test(path.basename(config)) ? path.dirname(folder) : folder
 }
@@ -111,6 +119,31 @@ function excerpt(text: string | null, other: string | null, empty: string): stri
   return [...(start > 0 ? ['…'] : []), ...lines, ...(start + 8 < mine.length ? ['…'] : [])].join('\n               ')
 }
 
+function runOne(command: Command, words: string[], options: Options, store: ReturnType<typeof openStore>, t: ReturnType<typeof texts>): number {
+  if ((command === 'board' && words.length > 0) || (['show', 'edit', 'archive'].includes(command) && words.length > 1) || (command === 'move' && words.length === 1)) {
+    throw new Problem(t.badWords(command))
+  }
+  try {
+    say(runCommand(command, words, { ...options, status: options.status?.at(-1), priority: options.priority?.at(-1) }, store, process.stdout.columns ?? 100, t))
+  } catch (error) {
+    if (!(error instanceof Refused)) throw error
+    const { reason } = error
+    throw new Problem(
+      reason.kind === 'status' || reason.kind === 'priority'
+        ? t.noSuchStatus(reason.value, reason.list.join(', '))
+        : reason.kind === 'task'
+          ? t.noTask(reason.value)
+          : reason.kind === 'archived'
+            ? t.archivedTask(reason.value)
+            : reason.kind === 'file'
+              ? t.fileThere(reason.value)
+              : t.noTitle,
+    )
+  }
+  if (store.unread.size > 0) complain(`! ${t.unread([...store.unread].join(', '))}`)
+  return 0
+}
+
 async function main(): Promise<number> {
   let parsed: ReturnType<typeof parse>
   try {
@@ -127,23 +160,29 @@ async function main(): Promise<number> {
   if (options.version) return say(version), 0
 
   if (options.lang !== undefined && !['en', 'es'].includes(options.lang)) throw new Problem(t.badOption('--lang', options.lang))
-  if (positionals.length > 1) throw new Problem(t.oneFile)
-  const file = positionals[0]
+  const first = positionals[0]
+  const command = COMMANDS.find(one => one === first)
+  if (!command && first !== 'init' && positionals.length > 1) throw new Problem(t.oneFile)
+  const file = first
   if (file !== undefined && options.mode === 'both') throw new Problem(t.csvBoth)
 
-  const root = findRoot()
-  if (!root) throw new Problem(t.noProjectHere)
-  const { OS, APPDATA, USERPROFILE } = process.env
-  let start: string[] | undefined
-  for (const one of startsFor(options.backlog, candidates({ os: OS, appData: APPDATA, userProfile: USERPROFILE }))) {
-    if ((await run([...one, ...args.version()], 30_000)).ok) {
-      start = one
-      break
-    }
+  const config = configCandidates(process.cwd(), 64).find(one => existsSync(one))
+  if (first === 'init') {
+    if (positionals.length > 1) throw new Problem(t.badWords('init'))
+    if (config) return say(t.already(path.dirname(config))), 0
+    return say(t.ready(path.dirname(initProject(process.cwd(), DEFAULT_STATUSES)))), 0
   }
-  if (!start) throw new Problem(t.noBacklog)
-  const command = start
-  const backlog: Backlog = argv => run([...command, ...argv])
+  if (!config) throw new Problem(t.noProjectHere)
+  const root = rootOf(config)
+  const store = openStore(config)
+  if (command) return runOne(command, positionals.slice(1), options, store, t)
+  // Another program for the tasks, only when asked: the real backlog CLI.
+  let backlog: Backlog = engine(store)
+  if (options.backlog !== undefined) {
+    const start = startsFor(options.backlog)
+    if (!start || !(await run([...start, ...args.version()], 30_000)).ok) throw new Problem(t.noBacklog)
+    backlog = argv => run([...start, ...argv])
+  }
   const listed = await backlog(args.statuses())
   if (!listed.ok) throw new Problem(classify(listed.stderr) === 'not-initialized' ? t.noProjectHere : t.noList(errorLine(listed.stderr, '?')))
   const order = parseStatuses(listed.stdout)
@@ -214,7 +253,7 @@ async function main(): Promise<number> {
     say()
     say(`${t.conflict(conflict.key, `${conflict.taskId} ${title}`, shared.fieldNames[conflict.field] ?? conflict.field)}`)
     say(`  Redmine:     ${excerpt(conflict.remote, conflict.local, shared.empty)}`)
-    say(`  Backlog.md:  ${excerpt(conflict.local, conflict.remote, shared.empty)}`)
+    say(`  ${`${t.yourTask}:`.padEnd(12)} ${excerpt(conflict.local, conflict.remote, shared.empty)}`)
     for (;;) {
       const answer = (await Promise.race([terminal.question(t.ask), closed]))?.trim().toLowerCase()
       if (!answer) return null
@@ -236,7 +275,7 @@ async function main(): Promise<number> {
     say()
     say(t.pending)
     for (const one of result.conflicts) {
-      const values = one.field === 'description' ? '' : `: Redmine «${one.remote ?? ''}» · Backlog.md «${one.local ?? ''}»`
+      const values = one.field === 'description' ? '' : `: Redmine «${one.remote ?? ''}» · ${t.yourTask} «${one.local ?? ''}»`
       say(`  #${one.key} (${one.taskId}) ${shared.fieldNames[one.field]}${values}`)
     }
     if (!terminal) say(`  ${t.pendingHint}`)
@@ -246,6 +285,7 @@ async function main(): Promise<number> {
     say(t.differs)
     for (const line of result.differs) say(`  ${line}`)
   }
+  if (store.unread.size > 0) result.warnings.push(t.unread([...store.unread].join(', ')))
   say()
   for (const line of result.warnings) complain(`! ${line}`)
   say(t.done({ read: source.items.length, ...result, conflicts: result.conflicts.length }))

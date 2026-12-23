@@ -361,13 +361,32 @@ el archivo deja su tarea como estaba.
 
 ## backlog-sync, en la terminal
 
-Lo que hace **Sincronizar ahora** con Redmine, sin Claude Code: un comando de Node.js que
-trae las peticiones a tareas de Backlog.md desde cualquier terminal. Necesita Node.js 18.17 o
-posterior y la CLI `backlog`. Es independiente del panel: no comparten configuración.
+Un tablero de tareas para cualquier terminal, al día con Redmine, sin Claude Code. **Solo
+necesita Node.js** 18.17 o posterior: ni Backlog.md, ni ningún otro programa o paquete. Es
+independiente del panel: no comparten configuración.
 
 ```bash
 npm i -g https://github.com/ezmg/backlog-pane/archive/refs/heads/main.tar.gz
 ```
+
+**Empezar**, en la carpeta de tu proyecto:
+
+```bash
+backlog-sync init
+```
+
+```bash
+backlog-sync new "Mi primera tarea" --priority high
+```
+
+```bash
+backlog-sync board
+```
+
+Con `move 1 Done` la mueves de estado, con `edit 1` cambias sus campos, con `show 1` la ves
+entera y con `archive 1` la quitas del tablero sin borrarla. Cada tarea es un archivo Markdown
+en `backlog/tasks`, con el formato de Backlog.md, así que el panel y la CLI `backlog` también
+las abren. Los estados están en `backlog/config.yml` (`statuses: ["To Do", "Done"]`).
 
 **Con un CSV** (ver arriba cómo exportarlo, con **Descripción** marcada), dentro del proyecto:
 
@@ -377,7 +396,7 @@ backlog-sync ~/Downloads/issues.csv
 
 Crea y actualiza las tareas, con las descripciones en Markdown, el tipo como etiqueta y las
 subtareas bajo su padre. Nunca escribe en Redmine. Al terminar lista lo que cambiaste en
-Backlog.md, para pasarlo a mano (`#123: En curso → Resuelta`). Con `--dry-run` solo dice lo
+tus tareas, para pasarlo a mano (`#123: En curso → Resuelta`). Con `--dry-run` solo dice lo
 que haría. Guarda el CSV fuera del repositorio: lleva datos de tu Redmine.
 
 **Con la API**, la clave se lee de la variable de entorno `REDMINE_API_KEY`; nunca se guarda
@@ -405,7 +424,7 @@ tareas nuevas, pero no las que ya existían sin petición al activarlo. `--mode 
 
 **Conflictos.** Si un campo cambió en los dos lados, pregunta cuál conservar. Sin terminal
 interactiva, o si pulsas Intro, no toca el campo y lo lista. En solo lectura, quedarte con lo
-de Backlog.md vale hasta que Redmine vuelva a cambiar ese campo.
+de tu tarea vale hasta que Redmine vuelva a cambiar ese campo.
 
 **Estados y prioridades.** La primera vez muestra a dónde va cada uno. Para cambiarlo:
 
@@ -424,8 +443,9 @@ repositorio, para que no acaben en Git: `%APPDATA%\backlog-sync` en Windows,
 cambias de equipo, las tareas se reconocen por su referencia (`#123` o su URL) y lo que
 difiera se pregunta. Por eso, no quites esa referencia: sin ella, la petición se crea otra vez.
 
-**Límites.** Backlog.md solo fija el padre al crear, así que una tarea ya creada no cambia de
-padre. Una tarea archivada o completada no se toca ni se vuelve a crear. No se borra nada en
+**Límites.** El padre solo se fija al crear, así que una tarea ya creada no cambia de padre. El
+número de una tarea nueva sale de los archivos que tienes: si dos personas crean tareas en
+ramas de Git distintas, pueden coincidir. Una tarea archivada o completada no se toca ni se vuelve a crear. No se borra nada en
 ningún lado. Sale con código 1 si algo falló. La API se ha probado contra un Redmine
 simulado, todavía no contra uno real; y el comando, en Linux: en Windows y macOS aún no.
 
@@ -439,14 +459,13 @@ backlog-sync ~/Downloads/issues.csv
 ```
 
 ```bash
-backlog board
+backlog-sync board
 ```
 
-El tablero ocupa su pestaña; abre otra para tu agente, por ejemplo `copilot` (Copilot CLI).
-Ni `backlog-sync` ni `backlog` dependen del agente: las tareas son archivos Markdown del
-proyecto y la CLI `backlog` es un comando más. **No hemos probado** Copilot CLI con
-Backlog.md, así que no sabemos cómo se maneja con él. No le pases la clave de API: ponla en la
-pestaña donde ejecutas `backlog-sync`, no en la del agente.
+Las tareas son archivos Markdown del proyecto, así que cualquier agente que lea archivos y
+ejecute comandos debería poder usarlas; `backlog-sync help` le dice cómo. **No lo hemos
+probado** con Copilot CLI. No le pases la clave de API: ponla en otra pestaña, la que uses
+para sincronizar, no en la del agente.
 
 ## Editar textos largos
 
@@ -768,7 +787,7 @@ tsc -p .
 `tsc` necesita los tipos de la API que el motor escribe en `.claude-plugin/types/` cuando
 carga el mod desde una carpeta (por ejemplo con `--plugin-dir`).
 
-`backlog-sync` tiene sus propios tests, contra el Backlog.md de verdad (hace falta Node.js 22.18
+`backlog-sync` tiene sus propios tests, con el Backlog.md de verdad leyendo y editando los mismos archivos (hace falta Node.js 22.18
 o posterior). `npm test --prefix cli` también vuelve a compilar `dist/`, que hay que subir con el cambio:
 
 ```bash
