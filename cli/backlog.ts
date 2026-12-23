@@ -38,12 +38,20 @@ export function run(command: string[], timeoutMs = 120_000): Promise<Run> {
       const child = spawn(command[0] as string, command.slice(1), {
         stdio: ['ignore', 'pipe', 'pipe'],
         windowsHide: true,
-        timeout: timeoutMs,
       })
+      // Not spawn's own timeout: that one goes on, holding the process, when
+      // the program was not there to start.
+      const timer = setTimeout(() => child.kill(), timeoutMs)
       child.stdout.setEncoding('utf8').on('data', text => (stdout += text))
       child.stderr.setEncoding('utf8').on('data', text => (stderr += text))
-      child.on('error', error => done({ ok: false, stdout, stderr: stderr || String(error) }))
-      child.on('close', code => done({ ok: code === 0, stdout, stderr: stderr || (code === 0 ? '' : stdout) }))
+      child.on('error', error => {
+        clearTimeout(timer)
+        done({ ok: false, stdout, stderr: stderr || String(error) })
+      })
+      child.on('close', code => {
+        clearTimeout(timer)
+        done({ ok: code === 0, stdout, stderr: stderr || (code === 0 ? '' : stdout) })
+      })
     } catch (error) {
       // An argument the system will not take (too long, a NUL in it).
       done({ ok: false, stdout, stderr: String(error) })

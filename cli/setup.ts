@@ -1,6 +1,6 @@
 // The first-time setup: asks, checks each answer against Redmine as it goes,
-// and hands back the settings. Nothing is kept unless it gets to the end, and
-// the API key never is.
+// and hands back the settings and the API key. Nothing about Redmine is kept
+// unless it gets to the end.
 
 import { createInterface } from 'node:readline/promises'
 import { Writable } from 'node:stream'
@@ -100,11 +100,11 @@ async function pickProject(prompt: Prompt, projects: Project[], preset: string, 
   }
 }
 
-/** Asks everything; the key comes back apart, to use in this run only. No key: they chose the CSV. */
+/** Asks everything; the key comes back apart from the settings. No key: they chose the CSV. */
 export async function askSetup(
   prompt: Prompt,
   settings: SyncSettings,
-  envKey: string,
+  given: { key: string; from: string },
   order: string[],
   levels: string[],
   t: Texts,
@@ -132,10 +132,10 @@ export async function askSetup(
   if (isCsv) return { settings: next }
 
   if (next.url.startsWith('http://')) say(`! ${t.plainHttp}`)
-  let key = envKey
+  let key = given.key
   let projects: Project[] = []
   for (;;) {
-    if (key) say(t.usingKey)
+    if (key) say(t.usingKey(given.from))
     else {
       say()
       say(t.whereKey)

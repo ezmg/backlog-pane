@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 
 // main.ts
-import { existsSync as existsSync3 } from "node:fs";
-import path5 from "node:path";
+import { existsSync as existsSync4 } from "node:fs";
+import path6 from "node:path";
 import { createInterface as createInterface2 } from "node:readline/promises";
 import { parseArgs } from "node:util";
 
@@ -308,7 +308,7 @@ var en = {
   csvHow: "In Redmine: Issues \u2192 CSV (at the bottom) \u2192 tick Description \u2192 Export. Save it over this file each time.",
   csvNote: "The file\u2019s issues are copied into Backlog.md as tasks and kept in step field by field: title, status, priority and description. Nothing is ever written to the file or to Redmine, and nothing is deleted. A field changed both in the file and in Backlog.md is a conflict you settle.",
   badFile: "Type the path of the CSV file Redmine exported.",
-  fileUnreadable: (path6, why) => `Could not read ${path6}: ${why}`,
+  fileUnreadable: (path7, why) => `Could not read ${path7}: ${why}`,
   csvColumns: (headers2) => `This is not an issue export from Redmine: it has no \u201C#\u201D and \u201CSubject\u201D columns${headers2 ? ` (it has: ${headers2})` : ""}.`,
   csvMissing: (fields) => `The file has no column for: ${fields}. Those are left alone.`,
   csvDone: (rows, changed, conflicts) => `CSV: ${rows} ${plural(rows, "issue", "issues")} read, ${changed} ${plural(changed, "task", "tasks")} created or updated, ${conflicts} ${plural(conflicts, "conflict", "conflicts")}.`,
@@ -521,7 +521,7 @@ var es = {
   csvHow: "En Redmine: Peticiones \u2192 CSV (abajo) \u2192 marca Descripci\xF3n \u2192 Exportar. Gu\xE1rdalo siempre sobre este archivo.",
   csvNote: "Las peticiones del archivo se copian en Backlog.md como tareas y se mantienen al d\xEDa campo a campo: t\xEDtulo, estado, prioridad y descripci\xF3n. Nunca se escribe nada en el archivo ni en Redmine, y nunca se borra nada. Un campo cambiado en el archivo y en Backlog.md es un conflicto que resuelves t\xFA.",
   badFile: "Escribe la ruta del archivo CSV que export\xF3 Redmine.",
-  fileUnreadable: (path6, why) => `No se pudo leer ${path6}: ${why}`,
+  fileUnreadable: (path7, why) => `No se pudo leer ${path7}: ${why}`,
   csvColumns: (headers2) => `Esto no es una exportaci\xF3n de peticiones de Redmine: no tiene las columnas \xAB#\xBB y \xABAsunto\xBB${headers2 ? ` (tiene: ${headers2})` : ""}.`,
   csvMissing: (fields) => `El archivo no tiene columna para: ${fields}. Eso no se toca.`,
   csvDone: (rows, changed, conflicts) => `CSV: ${rows} ${plural(rows, "petici\xF3n le\xEDda", "peticiones le\xEDdas")}, ${changed} ${plural(changed, "tarea creada o actualizada", "tareas creadas o actualizadas")}, ${conflicts} ${plural(conflicts, "conflicto", "conflictos")}.`,
@@ -845,13 +845,19 @@ function run(command, timeoutMs = 12e4) {
     try {
       const child = spawn(command[0], command.slice(1), {
         stdio: ["ignore", "pipe", "pipe"],
-        windowsHide: true,
-        timeout: timeoutMs
+        windowsHide: true
       });
+      const timer = setTimeout(() => child.kill(), timeoutMs);
       child.stdout.setEncoding("utf8").on("data", (text2) => stdout += text2);
       child.stderr.setEncoding("utf8").on("data", (text2) => stderr += text2);
-      child.on("error", (error) => done({ ok: false, stdout, stderr: stderr || String(error) }));
-      child.on("close", (code) => done({ ok: code === 0, stdout, stderr: stderr || (code === 0 ? "" : stdout) }));
+      child.on("error", (error) => {
+        clearTimeout(timer);
+        done({ ok: false, stdout, stderr: stderr || String(error) });
+      });
+      child.on("close", (code) => {
+        clearTimeout(timer);
+        done({ ok: code === 0, stdout, stderr: stderr || (code === 0 ? "" : stdout) });
+      });
     } catch (error) {
       done({ ok: false, stdout, stderr: String(error) });
     }
@@ -1246,6 +1252,50 @@ async function readApi(settings, key, order, levels, t, shared) {
 var namesIssue = (ref, key) => ref === `#${key}` || ref.endsWith(`/issues/${key}`);
 var isRefOf = (ref, key, base) => ref === `#${key}` || ref === refFor(base, Number(key));
 
+// local.ts
+import { chmodSync, existsSync as existsSync2, readFileSync as readFileSync3, writeFileSync } from "node:fs";
+import path3 from "node:path";
+var KEY_FILE = ".backlog-sync.env";
+var HEADER = "# backlog-sync";
+function savedKey(root) {
+  try {
+    const line = /^[ \t]*(?:export[ \t]+)?REDMINE_API_KEY[ \t]*=[ \t]*(.*?)[ \t]*$/m.exec(readFileSync3(path3.join(root, KEY_FILE), "utf8").replace(/\r/g, ""));
+    return (line?.[1] ?? "").replace(/^(["'])(.*)\1$/, "$2");
+  } catch {
+    return "";
+  }
+}
+var git = (root, ...argv) => run(["git", "-C", root, ...argv], 15e3);
+var isTracked = async (root, name) => (await git(root, "ls-files", "--", name)).stdout.trim() !== "";
+async function ignore(root, config) {
+  const folder = path3.relative(root, path3.dirname(config)).split(path3.sep).join("/");
+  const wanted = [...folder && !await isTracked(root, folder) ? [`/${folder}/`] : [], `/${KEY_FILE}`];
+  const file = path3.join(root, ".gitignore");
+  const text2 = existsSync2(file) ? readFileSync3(file, "utf8") : "";
+  const eol = text2.includes("\r\n") ? "\r\n" : "\n";
+  const lines = text2 === "" ? [] : text2.replace(/\r?\n$/, "").split(/\r?\n/);
+  const bare = (line) => line.trim().replace(/^\/|\/$/g, "");
+  const missing = wanted.filter((one) => !lines.some((line) => bare(line) === bare(one)));
+  if (missing.length === 0) return [];
+  const at = lines.findIndex((line) => line.trim() === HEADER);
+  if (at >= 0) {
+    let end = at + 1;
+    while (end < lines.length && lines[end]?.trim()) end++;
+    lines.splice(end, 0, ...missing);
+  } else lines.push(...lines.length > 0 && lines[lines.length - 1]?.trim() ? [""] : [], HEADER, ...missing);
+  writeFileSync(file, lines.join(eol) + eol);
+  return missing;
+}
+async function saveKey(root, key) {
+  const isRepository = (await git(root, "rev-parse", "--is-inside-work-tree")).ok;
+  if (isRepository && (await isTracked(root, KEY_FILE) || !(await git(root, "check-ignore", "-q", "--", KEY_FILE)).ok)) return false;
+  const file = path3.join(root, KEY_FILE);
+  writeFileSync(file, `REDMINE_API_KEY=${key}
+`, { mode: 384 });
+  chmodSync(file, 384);
+  return true;
+}
+
 // setup.ts
 import { createInterface } from "node:readline/promises";
 import { Writable } from "node:stream";
@@ -1324,7 +1374,7 @@ async function pickProject(prompt, projects, preset, t, say2) {
     shown = found.length > 0 ? found : projects;
   }
 }
-async function askSetup(prompt, settings, envKey, order, levels, t, shared, say2) {
+async function askSetup(prompt, settings, given, order, levels, t, shared, say2) {
   const next = { ...settings, statusMap: { ...settings.statusMap }, priorityMap: { ...settings.priorityMap } };
   const isCsv = await prompt.pick(t.whichSource, [t.sourceApi, t.sourceCsv], 1) === 1;
   let preset = next.project;
@@ -1344,10 +1394,10 @@ async function askSetup(prompt, settings, envKey, order, levels, t, shared, say2
   }
   if (isCsv) return { settings: next };
   if (next.url.startsWith("http://")) say2(`! ${t.plainHttp}`);
-  let key = envKey;
+  let key = given.key;
   let projects = [];
   for (; ; ) {
-    if (key) say2(t.usingKey);
+    if (key) say2(t.usingKey(given.from));
     else {
       say2();
       say2(t.whereKey);
@@ -1406,9 +1456,9 @@ async function askSetup(prompt, settings, envKey, order, levels, t, shared, say2
 
 // state.ts
 import { createHash } from "node:crypto";
-import { chmodSync, mkdirSync, readFileSync as readFileSync3, realpathSync, renameSync, writeFileSync } from "node:fs";
+import { chmodSync as chmodSync2, mkdirSync, readFileSync as readFileSync4, realpathSync, renameSync, writeFileSync as writeFileSync2 } from "node:fs";
 import { homedir as homedir2 } from "node:os";
-import path3 from "node:path";
+import path4 from "node:path";
 
 // ../hooks/sync.ts
 var FIELDS = ["title", "status", "priority", "description"];
@@ -1554,10 +1604,10 @@ var needsRead = (updatedAt, lastSync) => !lastSync || (updatedAt ?? "") >= `${la
 // state.ts
 function stateFolder() {
   const own = process.env.BACKLOG_SYNC_HOME;
-  if (own) return path3.resolve(own);
-  if (process.platform === "win32") return path3.join(process.env.APPDATA || path3.join(homedir2(), "AppData", "Roaming"), "backlog-sync");
-  if (process.platform === "darwin") return path3.join(homedir2(), "Library", "Application Support", "backlog-sync");
-  return path3.join(process.env.XDG_CONFIG_HOME || path3.join(homedir2(), ".config"), "backlog-sync");
+  if (own) return path4.resolve(own);
+  if (process.platform === "win32") return path4.join(process.env.APPDATA || path4.join(homedir2(), "AppData", "Roaming"), "backlog-sync");
+  if (process.platform === "darwin") return path4.join(homedir2(), "Library", "Application Support", "backlog-sync");
+  return path4.join(process.env.XDG_CONFIG_HOME || path4.join(homedir2(), ".config"), "backlog-sync");
 }
 function stateFile(root) {
   let real = root;
@@ -1566,14 +1616,14 @@ function stateFile(root) {
   } catch {
   }
   const id = createHash("sha256").update(process.platform === "win32" ? real.toLowerCase() : real).digest("hex").slice(0, 12);
-  const name = path3.basename(real).replace(/[^\w.-]+/g, "_") || "project";
-  return path3.join(stateFolder(), `${name}-${id}.json`);
+  const name = path4.basename(real).replace(/[^\w.-]+/g, "_") || "project";
+  return path4.join(stateFolder(), `${name}-${id}.json`);
 }
 var FRESH = { settings: { provider: "redmine" } };
 function loadState(file) {
   let raw = FRESH;
   try {
-    raw = JSON.parse(readFileSync3(file, "utf8"));
+    raw = JSON.parse(readFileSync4(file, "utf8"));
   } catch (error) {
     if (error.code !== "ENOENT") throw error;
   }
@@ -1587,18 +1637,18 @@ function loadState(file) {
   };
 }
 function saveState(file, root, state) {
-  mkdirSync(path3.dirname(file), { recursive: true, mode: 448 });
+  mkdirSync(path4.dirname(file), { recursive: true, mode: 448 });
   const { settings, links, lastSync, dirty } = state;
   const temp = `${file}.${process.pid}.tmp`;
-  writeFileSync(temp, `${JSON.stringify({ project: root, settings, data: { links, lastSync }, dirty }, null, 2)}
+  writeFileSync2(temp, `${JSON.stringify({ project: root, settings, data: { links, lastSync }, dirty }, null, 2)}
 `, { mode: 384 });
-  chmodSync(temp, 384);
+  chmodSync2(temp, 384);
   renameSync(temp, file);
 }
 
 // store.ts
-import { existsSync as existsSync2, mkdirSync as mkdirSync2, readFileSync as readFileSync4, readdirSync, renameSync as renameSync2, writeFileSync as writeFileSync2 } from "node:fs";
-import path4 from "node:path";
+import { existsSync as existsSync3, mkdirSync as mkdirSync2, readFileSync as readFileSync5, readdirSync, renameSync as renameSync2, writeFileSync as writeFileSync3 } from "node:fs";
+import path5 from "node:path";
 var Refused = class extends Error {
   constructor(reason) {
     super(reason.kind === "task" ? `Task ${reason.value} not found.` : `${reason.kind}: ${"value" in reason ? reason.value : ""}`);
@@ -1676,7 +1726,7 @@ function put(blocks, key, next, before = "ordinal") {
   }
 }
 function readDoc(file) {
-  const raw = readFileSync4(file, "utf8").replace(/^\ufeff/, "");
+  const raw = readFileSync5(file, "utf8").replace(/^\ufeff/, "");
   const match = /^---\n([\s\S]*?)\n---[ \t]*(?:\n([\s\S]*))?$/.exec(raw.replace(/\r\n/g, "\n"));
   return match ? { blocks: blocksOf(match[1] ?? ""), body: match[2] ?? "", eol: raw.includes("\r\n") ? "\r\n" : "\n" } : void 0;
 }
@@ -1685,9 +1735,9 @@ function writeDoc(file, doc, isNew = false) {
 ${doc.blocks.flatMap((one) => one.lines).join("\n")}
 ---
 ${doc.body}`.replace(/\n/g, doc.eol);
-  if (isNew) return writeFileSync2(file, text2, { flag: "wx" });
+  if (isNew) return writeFileSync3(file, text2, { flag: "wx" });
   const temp = `${file}.${process.pid}.tmp`;
-  writeFileSync2(temp, text2);
+  writeFileSync3(temp, text2);
   renameSync2(temp, file);
 }
 var BEGIN = "<!-- SECTION:DESCRIPTION:BEGIN -->";
@@ -1728,24 +1778,24 @@ function byId(a, b) {
   return 0;
 }
 function openStore(config) {
-  const settings = blocksOf(readFileSync4(config, "utf8").replace(/\r\n/g, "\n"));
+  const settings = blocksOf(readFileSync5(config, "utf8").replace(/\r\n/g, "\n"));
   const own = textOf(settings, "backlog_directory");
-  const folder = /^backlog\.config\./.test(path4.basename(config)) ? path4.join(path4.dirname(config), own ?? "backlog") : path4.dirname(config);
+  const folder = /^backlog\.config\./.test(path5.basename(config)) ? path5.join(path5.dirname(config), own ?? "backlog") : path5.dirname(config);
   const listed = listOf(settings, "statuses");
   const statuses = listed.length > 0 ? listed : DEFAULT_STATUSES;
   const levels = listOf(settings, "priorities");
   const priorities = levels.length > 0 ? levels : ["High", "Medium", "Low"];
   const prefix = textOf(settings, "task_prefix") ?? "task";
-  const board2 = path4.join(folder, "tasks");
-  const archive = path4.join(folder, "archive", "tasks");
-  const completed = path4.join(folder, "completed");
-  const files = (at) => existsSync2(at) ? readdirSync(at).filter((name) => name.endsWith(".md")).map((name) => path4.join(at, name)) : [];
+  const board2 = path5.join(folder, "tasks");
+  const archive = path5.join(folder, "archive", "tasks");
+  const completed = path5.join(folder, "completed");
+  const files = (at) => existsSync3(at) ? readdirSync(at).filter((name) => name.endsWith(".md")).map((name) => path5.join(at, name)) : [];
   const unread = /* @__PURE__ */ new Set();
   function read(file, archived) {
     const doc = readDoc(file);
     const id = doc && textOf(doc.blocks, "id");
     if (!doc || !id) {
-      unread.add(path4.basename(file));
+      unread.add(path5.basename(file));
       return void 0;
     }
     const { blocks } = doc;
@@ -1772,7 +1822,7 @@ function openStore(config) {
   function find(id) {
     const key = (/^\d/.test(id) ? `${prefix}-${id}` : id).toLowerCase();
     let task = index().get(key);
-    if (!task || !existsSync2(task.file)) {
+    if (!task || !existsSync3(task.file)) {
       known = void 0;
       task = index().get(key);
     }
@@ -1812,7 +1862,7 @@ function openStore(config) {
     if (priority) put(blocks, "priority", priority);
     const name = title.replace(/[^\p{L}\p{N}_.]+/gu, "-").replace(/^[-.]+/, "").slice(0, 80).replace(/[-.]+$/, "");
     mkdirSync2(board2, { recursive: true });
-    const file = path4.join(board2, `${id.toLowerCase()} - ${name || "task"}.md`);
+    const file = path5.join(board2, `${id.toLowerCase()} - ${name || "task"}.md`);
     writeDoc(file, { blocks, body: withDescription("", input.description ?? ""), eol: "\n" }, true);
     const made = read(file, false);
     index().set(id.toLowerCase(), made);
@@ -1853,8 +1903,8 @@ function openStore(config) {
     const task = find(id);
     if (task.archived) throw new Refused({ kind: "archived", value: task.id });
     mkdirSync2(archive, { recursive: true });
-    const to = path4.join(archive, path4.basename(task.file));
-    if (existsSync2(to)) throw new Refused({ kind: "file", value: to });
+    const to = path5.join(archive, path5.basename(task.file));
+    if (existsSync3(to)) throw new Refused({ kind: "file", value: to });
     renameSync2(task.file, to);
     known = void 0;
     return find(task.id);
@@ -1862,13 +1912,13 @@ function openStore(config) {
   return { statuses, priorities, unread, list, find, create, edit, archive: archiveTask };
 }
 function initProject(folder, statuses) {
-  const config = path4.join(folder, "backlog", "config.yml");
-  mkdirSync2(path4.join(folder, "backlog", "tasks"), { recursive: true });
+  const config = path5.join(folder, "backlog", "config.yml");
+  mkdirSync2(path5.join(folder, "backlog", "tasks"), { recursive: true });
   const quoted = (text2) => JSON.stringify(text2);
-  writeFileSync2(
+  writeFileSync3(
     config,
     [
-      `project_name: ${quoted(path4.basename(folder) || "project")}`,
+      `project_name: ${quoted(path5.basename(folder) || "project")}`,
       `default_status: ${quoted(statuses[0] ?? "")}`,
       `statuses: [${statuses.map(quoted).join(", ")}]`,
       "labels: []",
@@ -1970,7 +2020,9 @@ Only for this run:
   --lang en|es                 the language of the messages
   --help, --version
 
-The API key is read from the REDMINE_API_KEY environment variable, and is never saved or shown.`,
+The API key is read from the REDMINE_API_KEY environment variable, or from .backlog-sync.env
+in the project, where setup can save it. It is never shown. init and setup add what they
+create to .gitignore.`,
   badOption: (name, value2) => `${name}: \u201C${value2}\u201D is not valid. See backlog-sync --help.`,
   oneFile: "Give one CSV file only.",
   csvBoth: "A CSV is read only: --mode both needs the API.",
@@ -1980,9 +2032,9 @@ The API key is read from the REDMINE_API_KEY environment variable, and is never 
   noList: (why) => `The tasks could not be read: ${why}`,
   needUrl: "Reading the API needs Redmine\u2019s URL: backlog-sync --url https://redmine.example.com --project my-app\nWith no API key, export the issues to CSV and run: backlog-sync issues.csv",
   needProject: "The project\u2019s identifier is missing: --project my-app (as in its URL).",
-  needKey: "The API key is missing. Put it in the REDMINE_API_KEY environment variable (Redmine: My account \u2192 API access key).\nWith no key, export the issues to CSV and run: backlog-sync issues.csv",
-  badKey: "REDMINE_API_KEY holds characters an API key cannot have.",
-  wrongKey: "Redmine refused the API key (401). Check REDMINE_API_KEY.",
+  needKey: "The API key is missing. Run backlog-sync setup to save it, or put it in the REDMINE_API_KEY environment variable (Redmine: My account \u2192 API access key).\nWith no key, export the issues to CSV and run: backlog-sync issues.csv",
+  badKey: "The API key holds characters it cannot have.",
+  wrongKey: "Redmine refused the API key (401). Set another with backlog-sync setup, or in REDMINE_API_KEY.",
   redirect: (to) => `Redmine answers from another address (${to}). Set that one with --url.`,
   plainHttp: "Careful: the URL is http://, so the API key travels unencrypted.",
   bothOn: (n) => `Both ways: your changes and new tasks will be sent to Redmine. The ${n} tasks with no issue there are now will not.`,
@@ -2029,9 +2081,14 @@ Keep this project\u2019s tasks here (in a \u201Cbacklog\u201D folder)?`,
   sourceCsv: "A CSV file exported from Redmine",
   askUrl: "Your Redmine\u2019s address (you can paste the project\u2019s page)",
   askUrlCsv: "Your Redmine\u2019s address, so tasks link to it (optional, Enter to skip)",
-  usingKey: "Using the key in REDMINE_API_KEY.",
+  usingKey: (from) => `Using the key in ${from}.`,
+  inVariable: "environment variable",
+  ignored: (lines) => `Added to .gitignore: ${lines}`,
+  askSaveKey: (file) => `Save the key in this project, in ${file}? (plain text, ignored by Git)`,
+  keySaved: (file) => `Key saved in ${file}. Any program that can read this folder can read it.`,
+  keyNotSaved: (file) => `The key was not saved: Git would take ${file}. Check .gitignore, or whether the file is already in Git.`,
   whereKey: "Your API key is in Redmine: My account \u2192 API access key \u2192 Show.",
-  askKey: "Paste it here (it is not shown, and not saved): ",
+  askKey: "Paste it here (it is not shown): ",
   notRedmine: (url) => `${url} does not answer as Redmine\u2019s API: check the address, or ask whether its REST API is enabled.`,
   keyWorks: "The key works.",
   noProjects: "That key can see no project in Redmine.",
@@ -2051,8 +2108,8 @@ Keep this project\u2019s tasks here (in a \u201Cbacklog\u201D folder)?`,
   askGo: "Do it now?",
   nextCsv: "Export the issues to CSV and run: backlog-sync issues.csv",
   nextApi: "To sync: backlog-sync",
-  nextKey: "The key is not saved. In each new terminal, set it first: read -rs REDMINE_API_KEY && export REDMINE_API_KEY",
-  nextKeyWindows: 'The key is not saved. In each new terminal (PowerShell), set it first: $env:REDMINE_API_KEY = Read-Host "API key"',
+  nextKey: "The key was not saved. In each new terminal, set it first: read -rs REDMINE_API_KEY && export REDMINE_API_KEY",
+  nextKeyWindows: 'The key was not saved. In each new terminal (PowerShell), set it first: $env:REDMINE_API_KEY = Read-Host "API key"',
   none: "(none)",
   more: (n) => `${n} earlier (board --all)`,
   isArchived: "archived",
@@ -2115,7 +2172,9 @@ Solo para esta vez:
   --lang en|es                 el idioma de los mensajes
   --help, --version
 
-La clave de API se lee de la variable de entorno REDMINE_API_KEY; nunca se guarda ni se muestra.`,
+La clave de API se lee de la variable de entorno REDMINE_API_KEY, o del archivo .backlog-sync.env
+del proyecto, donde setup puede guardarla. Nunca se muestra. init y setup a\xF1aden al .gitignore
+lo que crean.`,
   badOption: (name, value2) => `${name}: \xAB${value2}\xBB no es v\xE1lido. Mira backlog-sync --help.`,
   oneFile: "Indica un solo archivo CSV.",
   csvBoth: "Un CSV es de solo lectura: --mode both necesita la API.",
@@ -2125,9 +2184,9 @@ La clave de API se lee de la variable de entorno REDMINE_API_KEY; nunca se guard
   noList: (why) => `No se pudieron leer las tareas: ${why}`,
   needUrl: "Para leer la API hace falta la URL de Redmine: backlog-sync --url https://redmine.example.com --project mi-app\nSin clave de API, exporta las peticiones a CSV y ejecuta: backlog-sync issues.csv",
   needProject: "Falta el identificador del proyecto: --project mi-app (como en su URL).",
-  needKey: "Falta la clave de API. Ponla en la variable de entorno REDMINE_API_KEY (Redmine: Mi cuenta \u2192 Clave de acceso de la API).\nSin clave, exporta las peticiones a CSV y ejecuta: backlog-sync issues.csv",
-  badKey: "REDMINE_API_KEY contiene caracteres que una clave de API no puede tener.",
-  wrongKey: "Redmine rechaz\xF3 la clave de API (401). Revisa REDMINE_API_KEY.",
+  needKey: "Falta la clave de API. Ejecuta backlog-sync setup para guardarla, o ponla en la variable de entorno REDMINE_API_KEY (Redmine: Mi cuenta \u2192 Clave de acceso de la API).\nSin clave, exporta las peticiones a CSV y ejecuta: backlog-sync issues.csv",
+  badKey: "La clave de API contiene caracteres que no puede tener.",
+  wrongKey: "Redmine rechaz\xF3 la clave de API (401). Pon otra con backlog-sync setup, o en REDMINE_API_KEY.",
   redirect: (to) => `Redmine responde desde otra direcci\xF3n (${to}). Pon esa con --url.`,
   plainHttp: "Cuidado: la URL es http://, as\xED que la clave de API viaja sin cifrar.",
   bothOn: (n) => `Bidireccional: tus cambios y las tareas nuevas se enviar\xE1n a Redmine. Las ${n} tareas sin petici\xF3n que hay ahora, no.`,
@@ -2174,9 +2233,14 @@ La clave de API se lee de la variable de entorno REDMINE_API_KEY; nunca se guard
   sourceCsv: "De un archivo CSV exportado de Redmine",
   askUrl: "Direcci\xF3n de tu Redmine (puedes pegar la p\xE1gina del proyecto)",
   askUrlCsv: "Direcci\xF3n de tu Redmine, para enlazar las tareas (opcional, Intro para saltar)",
-  usingKey: "Se usa la clave de REDMINE_API_KEY.",
+  usingKey: (from) => `Se usa la clave de ${from}.`,
+  inVariable: "variable de entorno",
+  ignored: (lines) => `A\xF1adido al .gitignore: ${lines}`,
+  askSaveKey: (file) => `\xBFGuardar la clave en este proyecto, en ${file}? (texto sin cifrar, ignorado por Git)`,
+  keySaved: (file) => `Clave guardada en ${file}. Cualquier programa que pueda leer esta carpeta puede leerla.`,
+  keyNotSaved: (file) => `La clave no se guard\xF3: Git incluir\xEDa ${file}. Revisa el .gitignore, o si el archivo ya est\xE1 en Git.`,
   whereKey: "Tu clave de API est\xE1 en Redmine: Mi cuenta \u2192 Clave de acceso de la API \u2192 Mostrar.",
-  askKey: "P\xE9gala aqu\xED (no se muestra ni se guarda): ",
+  askKey: "P\xE9gala aqu\xED (no se muestra): ",
   notRedmine: (url) => `${url} no responde como la API de Redmine: revisa la direcci\xF3n, o pregunta si su API REST est\xE1 activada.`,
   keyWorks: "La clave funciona.",
   noProjects: "Esa clave no puede ver ning\xFAn proyecto en Redmine.",
@@ -2196,8 +2260,8 @@ La clave de API se lee de la variable de entorno REDMINE_API_KEY; nunca se guard
   askGo: "\xBFHacerlo ahora?",
   nextCsv: "Exporta las peticiones a CSV y ejecuta: backlog-sync issues.csv",
   nextApi: "Para sincronizar: backlog-sync",
-  nextKey: "La clave no se guarda. En cada terminal nueva, ponla antes: read -rs REDMINE_API_KEY && export REDMINE_API_KEY",
-  nextKeyWindows: 'La clave no se guarda. En cada terminal nueva (PowerShell), ponla antes: $env:REDMINE_API_KEY = Read-Host "Clave de API"',
+  nextKey: "La clave no se ha guardado. En cada terminal nueva, ponla antes: read -rs REDMINE_API_KEY && export REDMINE_API_KEY",
+  nextKeyWindows: 'La clave no se ha guardado. En cada terminal nueva (PowerShell), ponla antes: $env:REDMINE_API_KEY = Read-Host "Clave de API"',
   none: "(ninguna)",
   more: (n) => `${n} anteriores (board --all)`,
   isArchived: "archivada",
@@ -2676,8 +2740,8 @@ function languageOf(option) {
   return detectLanguage({ option, lcAll: LC_ALL, lcMessages: LC_MESSAGES, lang: LANG, intl: Intl.DateTimeFormat().resolvedOptions().locale });
 }
 function rootOf(config) {
-  const folder = path5.dirname(config);
-  return /^\.?backlog$/.test(path5.basename(folder)) && /^config\./.test(path5.basename(config)) ? path5.dirname(folder) : folder;
+  const folder = path6.dirname(config);
+  return /^\.?backlog$/.test(path6.basename(folder)) && /^config\./.test(path6.basename(config)) ? path6.dirname(folder) : folder;
 }
 function change(settings, options, order, levels, t) {
   const next = { ...settings, statusMap: { ...settings.statusMap }, priorityMap: { ...settings.priorityMap } };
@@ -2725,6 +2789,10 @@ function excerpt(text2, other, empty) {
   const lines = mine.slice(start, start + 8);
   return [...start > 0 ? ["\u2026"] : [], ...lines, ...start + 8 < mine.length ? ["\u2026"] : []].join("\n               ");
 }
+async function ignoreAll(root, config, t) {
+  const added = await ignore(root, config);
+  if (added.length > 0) say(t.ignored(added.join(" ")));
+}
 function runOne(command, words, options, store, t) {
   if (command === "board" && words.length > 0 || ["show", "edit", "archive"].includes(command) && words.length > 1 || command === "move" && words.length === 1) {
     throw new Problem(t.badWords(command));
@@ -2761,7 +2829,7 @@ async function main() {
   if (!command && first !== "init" && positionals.length > 1) throw new Problem(t.oneFile);
   const file = first;
   if (file !== void 0 && options.mode === "both") throw new Problem(t.csvBoth);
-  let config = configCandidates(process.cwd(), 64).find((one) => existsSync3(one));
+  let config = configCandidates(process.cwd(), 64).find((one) => existsSync4(one));
   const isSetup = first === "setup";
   if (isSetup) {
     if (positionals.length > 1) throw new Problem(t.badWords("setup"));
@@ -2782,8 +2850,9 @@ async function main() {
   }
   if (first === "init") {
     if (positionals.length > 1) throw new Problem(t.badWords("init"));
-    if (config) return say(t.already(path5.dirname(config))), 0;
-    return say(t.ready(path5.dirname(initProject(process.cwd(), DEFAULT_STATUSES)))), 0;
+    say(config ? t.already(path6.dirname(config)) : t.ready(path6.dirname(config = initProject(process.cwd(), DEFAULT_STATUSES))));
+    await ignoreAll(rootOf(config), config, t);
+    return 0;
   }
   if (!config) throw new Problem(t.noProjectHere);
   const root = rootOf(config);
@@ -2815,23 +2884,35 @@ async function main() {
     say(t.bothOn(own.length));
   }
   const envKey = (process.env.REDMINE_API_KEY ?? "").trim();
+  const fileKey = savedKey(root);
+  const key = envKey || fileKey;
   const isDryRun = options["dry-run"] === true;
   if (isSetup) {
+    await ignoreAll(root, config, t);
+    say();
     const prompt = openPrompt(t, say);
     let answers;
     let isPreview = false;
+    let isKept = false;
     try {
-      answers = await askSetup(prompt, state.settings, envKey, order, levels, t, shared, say);
+      answers = await askSetup(prompt, state.settings, { key, from: envKey ? "REDMINE_API_KEY" : KEY_FILE }, order, levels, t, shared, say);
       state.settings = answers.settings;
       saveState(kept, root, state);
       say();
       say(t.setupSaved(kept));
+      if (answers.key !== void 0) {
+        isKept = answers.key === fileKey;
+        if (!isKept && await prompt.yes(t.askSaveKey(KEY_FILE))) {
+          isKept = await saveKey(root, answers.key);
+          say(isKept ? t.keySaved(KEY_FILE) : `! ${t.keyNotSaved(KEY_FILE)}`);
+        }
+      }
       isPreview = answers.key !== void 0 && await prompt.yes(t.askPreview);
     } finally {
       prompt.close();
     }
     if (answers.key === void 0) return say(t.nextCsv), 0;
-    const next = envKey ? t.nextApi : `${process.platform === "win32" ? t.nextKeyWindows : t.nextKey}
+    const next = isKept || envKey ? t.nextApi : `${process.platform === "win32" ? t.nextKeyWindows : t.nextKey}
 ${t.nextApi}`;
     if (isPreview) {
       say();
@@ -2867,16 +2948,16 @@ ${t.nextApi}`;
       assigned: onlyMine ? "me" : "all",
       format: textFormat,
       types: structure === false ? "off" : "on",
-      REDMINE_API_KEY: process.env.REDMINE_API_KEY ? t.keySet : t.keyMissing
+      REDMINE_API_KEY: key ? `${t.keySet} (${envKey ? t.inVariable : KEY_FILE})` : t.keyMissing
     }))
       say(`  ${name}: ${value2 || "-"}`);
     for (const line of mappingLines({ status: statusMap, priority: priorityMap }, t)) say(`  ${line}`);
     say(`${t.keptIn}: ${kept}`);
     return 0;
   }
-  return syncNow({ file, state, key: envKey, isDryRun });
-  async function syncNow({ file: file2, state: state2, key, isDryRun: isDryRun2 }) {
-    const source = file2 !== void 0 ? readCsv(file2, state2.settings, order, levels, shared) : await readApi(state2.settings, key, order, levels, t, shared);
+  return syncNow({ file, state, key, isDryRun });
+  async function syncNow({ file: file2, state: state2, key: key2, isDryRun: isDryRun2 }) {
+    const source = file2 !== void 0 ? readCsv(file2, state2.settings, order, levels, shared) : await readApi(state2.settings, key2, order, levels, t, shared);
     for (const pair of options.status ?? []) checkName(pair, source.statuses);
     for (const pair of options.priority ?? []) checkName(pair, source.priorities);
     function checkName(pair, list) {

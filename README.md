@@ -383,8 +383,10 @@ subtasks under their parent. It never writes to Redmine. At the end it lists wha
 in your tasks, to copy by hand (`#123: In Progress → Resolved`). With `--dry-run` it only says
 what it would do. Keep the CSV out of the repository: it holds your Redmine's data.
 
-**With the API**, the key is read from the `REDMINE_API_KEY` environment variable; it is never
-saved or shown. To type it without leaving it in the history, in bash or zsh:
+**With the API**, `backlog-sync setup` asks for the key without showing it and offers to save it
+in `.backlog-sync.env`, at the project's root. It is plain text: any program that can read that
+folder can read it, an agent included. If you would rather not save it, put it in the
+`REDMINE_API_KEY` environment variable, which wins over the file. In bash or zsh:
 
 ```bash
 read -rs REDMINE_API_KEY && export REDMINE_API_KEY
@@ -396,11 +398,16 @@ In PowerShell:
 $env:REDMINE_API_KEY = Read-Host "API key"
 ```
 
-And then:
+You can also give everything without the setup:
 
 ```bash
 backlog-sync --url https://redmine.example.com --project my-app
 ```
+
+**Git.** `init` and `setup` add the tasks' folder and the key's file to `.gitignore`, together
+under `# backlog-sync`. The key is saved only if Git confirms it ignores the file. So the tasks
+stay on your computer alone. To share them through Git, remove the `/backlog/` line and commit
+them: from then on it is not added again.
 
 The URL and project are remembered: next time `backlog-sync` is enough. It is read only unless
 you turn on `--mode both`, which also sends your changes and new tasks to Redmine, but not the
@@ -447,8 +454,8 @@ backlog-sync board
 
 Tasks are Markdown files in the project, so any agent that reads files and runs commands
 should be able to use them; `backlog-sync help` tells it how. We have **not tested** it with
-Copilot CLI. Don't give it the API key: set it in another tab, the one you sync from, not in
-the agent's.
+Copilot CLI. If you don't want the agent to be able to read the API key, don't save it in the
+project: set it in the environment variable, in a tab other than the agent's.
 
 ## Editing long text
 

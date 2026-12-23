@@ -404,8 +404,10 @@ subtareas bajo su padre. Nunca escribe en Redmine. Al terminar lista lo que camb
 tus tareas, para pasarlo a mano (`#123: En curso → Resuelta`). Con `--dry-run` solo dice lo
 que haría. Guarda el CSV fuera del repositorio: lleva datos de tu Redmine.
 
-**Con la API**, la clave se lee de la variable de entorno `REDMINE_API_KEY`; nunca se guarda
-ni se muestra. Para escribirla sin que quede en el historial, en bash o zsh:
+**Con la API**, `backlog-sync setup` pide la clave sin mostrarla y ofrece guardarla en
+`.backlog-sync.env`, en la raíz del proyecto. Es texto sin cifrar: cualquier programa que pueda
+leer esa carpeta puede leerla, también un agente. Si prefieres no guardarla, ponla en la
+variable de entorno `REDMINE_API_KEY`, que manda sobre el archivo. En bash o zsh:
 
 ```bash
 read -rs REDMINE_API_KEY && export REDMINE_API_KEY
@@ -417,11 +419,16 @@ En PowerShell:
 $env:REDMINE_API_KEY = Read-Host "Clave de API"
 ```
 
-Y después:
+También puedes indicarlo todo sin el configurador:
 
 ```bash
 backlog-sync --url https://redmine.example.com --project mi-app
 ```
+
+**Git.** `init` y `setup` añaden al `.gitignore`, juntos bajo `# backlog-sync`, la carpeta de
+tareas y el archivo de la clave. La clave solo se guarda si Git confirma que ignora el archivo.
+Así, las tareas quedan solo en tu equipo. Si quieres compartirlas con Git, quita la línea
+`/backlog/` y súbelas: a partir de ahí ya no la vuelve a añadir.
 
 La URL y el proyecto se recuerdan: la siguiente vez basta con `backlog-sync`. Es de solo
 lectura salvo que actives `--mode both`, que también envía a Redmine tus cambios y las
@@ -469,8 +476,8 @@ backlog-sync board
 
 Las tareas son archivos Markdown del proyecto, así que cualquier agente que lea archivos y
 ejecute comandos debería poder usarlas; `backlog-sync help` le dice cómo. **No lo hemos
-probado** con Copilot CLI. No le pases la clave de API: ponla en otra pestaña, la que uses
-para sincronizar, no en la del agente.
+probado** con Copilot CLI. Si no quieres que el agente pueda leer la clave de API, no la guardes en el
+proyecto: ponla en la variable de entorno, en otra pestaña que no sea la del agente.
 
 ## Editar textos largos
 

@@ -15,6 +15,7 @@ import type { Conflict } from '../hooks/sync'
 import type { SyncSettings } from '../types'
 import { run, startsFor } from './backlog'
 import { Problem, readApi, readCsv } from './source'
+import { KEY_FILE, ignore, saveKey, savedKey } from './local'
 import type { Maps } from './source'
 import { askSetup, openPrompt } from './setup'
 import { loadState, saveState, stateFile } from './state'
@@ -121,6 +122,11 @@ function excerpt(text: string | null, other: string | null, empty: string): stri
   return [...(start > 0 ? ['…'] : []), ...lines, ...(start + 8 < mine.length ? ['…'] : [])].join('\n               ')
 }
 
+async function ignoreAll(root: string, config: string, t: ReturnType<typeof texts>) {
+  const added = await ignore(root, config)
+  if (added.length > 0) say(t.ignored(added.join(' ')))
+}
+
 function runOne(command: Command, words: string[], options: Options, store: ReturnType<typeof openStore>, t: ReturnType<typeof texts>): number {
   if ((command === 'board' && words.length > 0) || (['show', 'edit', 'archive'].includes(command) && words.length > 1) || (command === 'move' && words.length === 1)) {
     throw new Problem(t.badWords(command))
@@ -189,8 +195,9 @@ async function main(): Promise<number> {
   }
   if (first === 'init') {
     if (positionals.length > 1) throw new Problem(t.badWords('init'))
-    if (config) return say(t.already(path.dirname(config))), 0
-    return say(t.ready(path.dirname(initProject(process.cwd(), DEFAULT_STATUSES)))), 0
+    say(config ? t.already(path.dirname(config)) : t.ready(path.dirname((config = initProject(process.cwd(), DEFAULT_STATUSES)))))
+    await ignoreAll(rootOf(config), config, t)
+    return 0
   }
   if (!config) throw new Problem(t.noProjectHere)
   const root = rootOf(config)
@@ -224,25 +231,38 @@ async function main(): Promise<number> {
     state.settings.excluded = [...new Set([...state.settings.excluded, ...own])]
     say(t.bothOn(own.length))
   }
+  // The variable wins over the file: it is the one given for this terminal.
   const envKey = (process.env.REDMINE_API_KEY ?? '').trim()
+  const fileKey = savedKey(root)
+  const key = envKey || fileKey
   const isDryRun = options['dry-run'] === true
 
   if (isSetup) {
+    await ignoreAll(root, config, t)
+    say()
     const prompt = openPrompt(t, say)
     let answers: Awaited<ReturnType<typeof askSetup>>
     let isPreview = false
+    let isKept = false
     try {
-      answers = await askSetup(prompt, state.settings, envKey, order, levels, t, shared, say)
+      answers = await askSetup(prompt, state.settings, { key, from: envKey ? 'REDMINE_API_KEY' : KEY_FILE }, order, levels, t, shared, say)
       state.settings = answers.settings
       saveState(kept, root, state)
       say()
       say(t.setupSaved(kept))
+      if (answers.key !== undefined) {
+        isKept = answers.key === fileKey
+        if (!isKept && (await prompt.yes(t.askSaveKey(KEY_FILE)))) {
+          isKept = await saveKey(root, answers.key)
+          say(isKept ? t.keySaved(KEY_FILE) : `! ${t.keyNotSaved(KEY_FILE)}`)
+        }
+      }
       isPreview = answers.key !== undefined && (await prompt.yes(t.askPreview))
     } finally {
       prompt.close()
     }
     if (answers.key === undefined) return say(t.nextCsv), 0
-    const next = envKey ? t.nextApi : `${process.platform === 'win32' ? t.nextKeyWindows : t.nextKey}\n${t.nextApi}`
+    const next = isKept || envKey ? t.nextApi : `${process.platform === 'win32' ? t.nextKeyWindows : t.nextKey}\n${t.nextApi}`
     if (isPreview) {
       say()
       // On a copy: the preview works the links out without keeping them.
@@ -279,7 +299,7 @@ async function main(): Promise<number> {
       assigned: onlyMine ? 'me' : 'all',
       format: textFormat,
       types: structure === false ? 'off' : 'on',
-      REDMINE_API_KEY: process.env.REDMINE_API_KEY ? t.keySet : t.keyMissing,
+      REDMINE_API_KEY: key ? `${t.keySet} (${envKey ? t.inVariable : KEY_FILE})` : t.keyMissing,
     }))
       say(`  ${name}: ${value || '-'}`)
     for (const line of mappingLines({ status: statusMap, priority: priorityMap }, t)) say(`  ${line}`)
@@ -287,7 +307,7 @@ async function main(): Promise<number> {
     return 0
   }
 
-  return syncNow({ file, state, key: envKey, isDryRun })
+  return syncNow({ file, state, key, isDryRun })
 
   async function syncNow({ file, state, key, isDryRun }: { file?: string; state: State; key: string; isDryRun: boolean }): Promise<number> {
     const source =

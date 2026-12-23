@@ -1,7 +1,7 @@
 // What the command keeps for each project between runs: links, bases,
 // mappings and settings. It lives in the user's own configuration folder,
 // never inside the project, so it cannot end up in Git. The API key is never
-// part of it.
+// part of it (local.ts keeps that, when asked to).
 
 import { createHash } from 'node:crypto'
 import { chmodSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs'
