@@ -176,6 +176,21 @@ export function connect(base: string, project: string, key: string, t: Texts, sh
   }
 }
 
+/** What Redmine has for statuses and priorities, and where each goes. */
+export async function readLists(api: Api, base: string, settings: SyncSettings, order: string[], levels: string[], shared: Strings) {
+  const statuses = readStatuses(await api.call('GET', urls.statuses(base)))
+  if (!statuses) throw new Problem(shared.unexpected('issue_statuses'))
+  let priorities: RedminePriority[] = []
+  const warnings: string[] = []
+  try {
+    priorities = readPriorities(await api.call('GET', urls.priorities(base))) ?? []
+  } catch (error) {
+    // Without them priorities are left alone, as the pane does.
+    warnings.push((error as Error).message)
+  }
+  return { ...mapped(statuses, priorities, settings, order, levels), warnings }
+}
+
 export async function readApi(settings: SyncSettings, key: string, order: string[], levels: string[], t: Texts, shared: Strings): Promise<Source> {
   const base = normalizeUrl(settings.url)
   if (!base) throw new Problem(t.needUrl)
@@ -186,16 +201,8 @@ export async function readApi(settings: SyncSettings, key: string, order: string
   const api = connect(base, project, key, t, shared)
 
   await api.call('GET', urls.project(base, project))
-  const statuses = readStatuses(await api.call('GET', urls.statuses(base)))
-  if (!statuses) throw new Problem(shared.unexpected('issue_statuses'))
-  let priorities: RedminePriority[] = []
-  const warnings = base.startsWith('http://') ? [t.plainHttp] : []
-  try {
-    priorities = readPriorities(await api.call('GET', urls.priorities(base))) ?? []
-  } catch (error) {
-    // Without them priorities are left alone, as the pane does.
-    warnings.push((error as Error).message)
-  }
+  const map = await readLists(api, base, settings, order, levels, shared)
+  const warnings = [...(base.startsWith('http://') ? [t.plainHttp] : []), ...map.warnings]
   const issues = new Map<number, NonNullable<ReturnType<typeof readIssues>>['issues'][number]>()
   for (let offset = 0; ; offset += PAGE) {
     const page = readIssues(await api.call('GET', urls.issues(base, project, offset, settings.onlyMine)))
@@ -203,7 +210,6 @@ export async function readApi(settings: SyncSettings, key: string, order: string
     for (const issue of page.issues) issues.set(issue.id, issue)
     if (page.issues.length === 0 || offset + PAGE >= page.total) break
   }
-  const map = mapped(statuses, priorities, settings, order, levels)
   const all = [...issues.values()]
   return {
     ...map,

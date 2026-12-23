@@ -16,7 +16,9 @@ import type { SyncSettings } from '../types'
 import { run, startsFor } from './backlog'
 import { Problem, readApi, readCsv } from './source'
 import type { Maps } from './source'
+import { askSetup, openPrompt } from './setup'
 import { loadState, saveState, stateFile } from './state'
+import type { State } from './state'
 import { Refused, engine, initProject, openStore } from './store'
 import { texts } from './strings'
 import { listTasks, sync } from './sync'
@@ -26,7 +28,7 @@ import type { Command } from './tasks'
 
 /** Text from outside, without the control codes a terminal would obey. */
 const plain = (text: string) => text.replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g, '')
-const say = (text = '') => process.stdout.write(`${plain(text)}\n`)
+const say = (text = ''): unknown => process.stdout.write(`${plain(text)}\n`)
 const complain = (text: string) => process.stderr.write(`${plain(text)}\n`)
 
 const OPTIONS = {
@@ -166,7 +168,25 @@ async function main(): Promise<number> {
   const file = first
   if (file !== undefined && options.mode === 'both') throw new Problem(t.csvBoth)
 
-  const config = configCandidates(process.cwd(), 64).find(one => existsSync(one))
+  let config = configCandidates(process.cwd(), 64).find(one => existsSync(one))
+  const isSetup = first === 'setup'
+  if (isSetup) {
+    if (positionals.length > 1) throw new Problem(t.badWords('setup'))
+    if (!process.stdin.isTTY || !process.stdout.isTTY) throw new Problem(t.needTerminal)
+    say(t.setupIntro)
+    say()
+    if (!config) {
+      const prompt = openPrompt(t, say)
+      try {
+        if (!(await prompt.yes(t.askHere(process.cwd())))) throw new Problem(t.setupLeft)
+        const typed = (await prompt.line(`${t.askStatuses} [${DEFAULT_STATUSES.join(', ')}]: `)).split(',').map(one => one.trim()).filter(Boolean)
+        config = initProject(process.cwd(), typed.length > 0 ? [...new Set(typed)] : DEFAULT_STATUSES)
+      } finally {
+        prompt.close()
+      }
+      say()
+    }
+  }
   if (first === 'init') {
     if (positionals.length > 1) throw new Problem(t.badWords('init'))
     if (config) return say(t.already(path.dirname(config))), 0
@@ -189,7 +209,7 @@ async function main(): Promise<number> {
   const levels = parsePriorities((await backlog(args.priorities())).stdout)
 
   const kept = stateFile(root)
-  let state: ReturnType<typeof loadState>
+  let state: State
   try {
     state = loadState(kept)
   } catch (error) {
@@ -204,7 +224,49 @@ async function main(): Promise<number> {
     state.settings.excluded = [...new Set([...state.settings.excluded, ...own])]
     say(t.bothOn(own.length))
   }
+  const envKey = (process.env.REDMINE_API_KEY ?? '').trim()
   const isDryRun = options['dry-run'] === true
+
+  if (isSetup) {
+    const prompt = openPrompt(t, say)
+    let answers: Awaited<ReturnType<typeof askSetup>>
+    let isPreview = false
+    try {
+      answers = await askSetup(prompt, state.settings, envKey, order, levels, t, shared, say)
+      state.settings = answers.settings
+      saveState(kept, root, state)
+      say()
+      say(t.setupSaved(kept))
+      isPreview = answers.key !== undefined && (await prompt.yes(t.askPreview))
+    } finally {
+      prompt.close()
+    }
+    if (answers.key === undefined) return say(t.nextCsv), 0
+    const next = envKey ? t.nextApi : `${process.platform === 'win32' ? t.nextKeyWindows : t.nextKey}\n${t.nextApi}`
+    if (isPreview) {
+      say()
+      // On a copy: the preview works the links out without keeping them.
+      await syncNow({ state: structuredClone(state), key: answers.key, isDryRun: true })
+      const again = openPrompt(t, say)
+      let isGo: boolean
+      try {
+        say()
+        isGo = await again.yes(t.askGo)
+      } finally {
+        again.close()
+      }
+      if (isGo) {
+        say()
+        const code = await syncNow({ state, key: answers.key, isDryRun: false })
+        say()
+        say(next)
+        return code
+      }
+    }
+    say()
+    say(next)
+    return 0
+  }
   if (!isDryRun) saveState(kept, root, state)
 
   if (options.config) {
@@ -225,72 +287,76 @@ async function main(): Promise<number> {
     return 0
   }
 
-  const source =
-    file !== undefined
-      ? readCsv(file, state.settings, order, levels, shared)
-      : await readApi(state.settings, (process.env.REDMINE_API_KEY ?? '').trim(), order, levels, t, shared)
-  for (const pair of options.status ?? []) checkName(pair, source.statuses)
-  for (const pair of options.priority ?? []) checkName(pair, source.priorities)
-  function checkName(pair: string, list: { name: string }[]) {
-    const name = pair.slice(0, pair.lastIndexOf('=')).trim()
-    if (!list.some(one => one.name === name)) source.warnings.push(t.notInRedmine(name))
-  }
-  const fresh = mappingLines(source.fresh, t)
-  if (fresh.length > 0) for (const line of [...fresh, t.mapHint, '']) say(line)
-  state.settings.statusMap = source.names.status
-  state.settings.priorityMap = source.names.priority
+  return syncNow({ file, state, key: envKey, isDryRun })
 
-  const terminal = process.stdin.isTTY && process.stdout.isTTY ? createInterface({ input: process.stdin, output: process.stdout }) : undefined
-  let isClosed = false
-  const closed = new Promise<null>(done => {
-    terminal?.once('close', () => {
-      isClosed = true
-      done(null)
+  async function syncNow({ file, state, key, isDryRun }: { file?: string; state: State; key: string; isDryRun: boolean }): Promise<number> {
+    const source =
+      file !== undefined
+        ? readCsv(file, state.settings, order, levels, shared)
+        : await readApi(state.settings, key, order, levels, t, shared)
+    for (const pair of options.status ?? []) checkName(pair, source.statuses)
+    for (const pair of options.priority ?? []) checkName(pair, source.priorities)
+    function checkName(pair: string, list: { name: string }[]) {
+      const name = pair.slice(0, pair.lastIndexOf('=')).trim()
+      if (!list.some(one => one.name === name)) source.warnings.push(t.notInRedmine(name))
+    }
+    const fresh = mappingLines(source.fresh, t)
+    if (fresh.length > 0) for (const line of [...fresh, t.mapHint, '']) say(line)
+    state.settings.statusMap = source.names.status
+    state.settings.priorityMap = source.names.priority
+
+    const terminal = process.stdin.isTTY && process.stdout.isTTY ? createInterface({ input: process.stdin, output: process.stdout }) : undefined
+    let isClosed = false
+    const closed = new Promise<null>(done => {
+      terminal?.once('close', () => {
+        isClosed = true
+        done(null)
+      })
     })
-  })
-  async function ask(conflict: Conflict, title: string): Promise<Side> {
-    if (!terminal || isClosed) return null
-    say()
-    say(`${t.conflict(conflict.key, `${conflict.taskId} ${title}`, shared.fieldNames[conflict.field] ?? conflict.field)}`)
-    say(`  Redmine:     ${excerpt(conflict.remote, conflict.local, shared.empty)}`)
-    say(`  ${`${t.yourTask}:`.padEnd(12)} ${excerpt(conflict.local, conflict.remote, shared.empty)}`)
-    for (;;) {
-      const answer = (await Promise.race([terminal.question(t.ask), closed]))?.trim().toLowerCase()
-      if (!answer) return null
-      if (answer === t.remoteAnswer) return 'remote'
-      if (answer === t.localAnswer) return 'local'
+    async function ask(conflict: Conflict, title: string): Promise<Side> {
+      if (!terminal || isClosed) return null
+      say()
+      say(`${t.conflict(conflict.key, `${conflict.taskId} ${title}`, shared.fieldNames[conflict.field] ?? conflict.field)}`)
+      say(`  Redmine:     ${excerpt(conflict.remote, conflict.local, shared.empty)}`)
+      say(`  ${`${t.yourTask}:`.padEnd(12)} ${excerpt(conflict.local, conflict.remote, shared.empty)}`)
+      for (;;) {
+        const answer = (await Promise.race([terminal.question(t.ask), closed]))?.trim().toLowerCase()
+        if (!answer) return null
+        if (answer === t.remoteAnswer) return 'remote'
+        if (answer === t.localAnswer) return 'local'
+      }
     }
-  }
 
-  let result: Awaited<ReturnType<typeof sync>>
-  try {
-    result = await sync({ source, state, backlog, isDryRun, t, shared, say, ask })
-  } finally {
-    terminal?.close()
-    // Whatever went through is remembered, even when the rest did not.
-    if (!isDryRun) saveState(kept, root, state)
-  }
-
-  if (result.conflicts.length > 0) {
-    say()
-    say(t.pending)
-    for (const one of result.conflicts) {
-      const values = one.field === 'description' ? '' : `: Redmine «${one.remote ?? ''}» · ${t.yourTask} «${one.local ?? ''}»`
-      say(`  #${one.key} (${one.taskId}) ${shared.fieldNames[one.field]}${values}`)
+    let result: Awaited<ReturnType<typeof sync>>
+    try {
+      result = await sync({ source, state, backlog, isDryRun, t, shared, say, ask })
+    } finally {
+      terminal?.close()
+      // Whatever went through is remembered, even when the rest did not.
+      if (!isDryRun) saveState(kept, root, state)
     }
-    if (!terminal) say(`  ${t.pendingHint}`)
-  }
-  if (result.differs.length > 0) {
+
+    if (result.conflicts.length > 0) {
+      say()
+      say(t.pending)
+      for (const one of result.conflicts) {
+        const values = one.field === 'description' ? '' : `: Redmine «${one.remote ?? ''}» · ${t.yourTask} «${one.local ?? ''}»`
+        say(`  #${one.key} (${one.taskId}) ${shared.fieldNames[one.field]}${values}`)
+      }
+      if (!terminal) say(`  ${t.pendingHint}`)
+    }
+    if (result.differs.length > 0) {
+      say()
+      say(t.differs)
+      for (const line of result.differs) say(`  ${line}`)
+    }
+    if (store.unread.size > 0) result.warnings.push(t.unread([...store.unread].join(', ')))
     say()
-    say(t.differs)
-    for (const line of result.differs) say(`  ${line}`)
+    for (const line of result.warnings) complain(`! ${line}`)
+    say(t.done({ read: source.items.length, ...result, conflicts: result.conflicts.length }))
+    if (isDryRun) say(t.dryRun)
+    return result.isPartial ? 1 : 0
   }
-  if (store.unread.size > 0) result.warnings.push(t.unread([...store.unread].join(', ')))
-  say()
-  for (const line of result.warnings) complain(`! ${line}`)
-  say(t.done({ read: source.items.length, ...result, conflicts: result.conflicts.length }))
-  if (isDryRun) say(t.dryRun)
-  return result.isPartial ? 1 : 0
 }
 
 main()

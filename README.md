@@ -351,8 +351,13 @@ npm i -g https://github.com/ezmg/backlog-pane/archive/refs/heads/main.tar.gz
 **Start**, in your project's folder:
 
 ```bash
-backlog-sync init
+backlog-sync setup
 ```
+
+It asks where the issues come from (API or CSV), checks the key, lets you pick the Redmine
+project and where each status goes, and shows what it would bring before changing anything. Run
+it again to change something. For the board alone, without Redmine, `backlog-sync init` is
+enough. Then:
 
 ```bash
 backlog-sync new "My first task" --priority high

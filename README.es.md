@@ -372,8 +372,13 @@ npm i -g https://github.com/ezmg/backlog-pane/archive/refs/heads/main.tar.gz
 **Empezar**, en la carpeta de tu proyecto:
 
 ```bash
-backlog-sync init
+backlog-sync setup
 ```
+
+Te pregunta de dónde salen las peticiones (API o CSV), comprueba la clave, te deja elegir el
+proyecto de Redmine y a qué estado va cada uno, y enseña lo que traería antes de cambiar nada.
+Vuelve a ejecutarlo para cambiar algo. Si solo quieres el tablero, sin Redmine, basta con
+`backlog-sync init`. Después:
 
 ```bash
 backlog-sync new "Mi primera tarea" --priority high

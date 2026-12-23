@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
 import path from 'node:path'
 import { test } from 'node:test'
 
 import { shimTarget } from '../backlog.ts'
-import { COMMAND, ENGINE, project } from './helpers.mjs'
+import { inTerminal, project } from './helpers.mjs'
 
 const HEAD = '#;Tipo;Estado;Prioridad;Asunto;Tarea padre;Descripción\r\n'
 const row = (id, { type = 'Tarea', status = 'Nueva', priority = 'Normal', title, parent = '', text = '' }) =>
@@ -83,16 +82,7 @@ test('a clash settled in a terminal, each way', { skip: process.platform !== 'li
   const { id } = p.task('#11')
   p.backlog('task', 'edit', id, '-t', 'Mi título', '-s', 'Done')
   p.write('issues.csv', csv({ title: 'Otro título', status: 'Nueva' }))
-  const line = [process.execPath, COMMAND, ...ENGINE, '--lang', 'es', 'issues.csv'].map(one => `'${one}'`).join(' ')
-  const child = spawn('script', ['-qec', line, '/dev/null'], { cwd: p.root, env: p.env })
-  const answers = ['r\r', 't\r']
-  let out = ''
-  let asked = 0
-  child.stdout.on('data', text => {
-    out += text
-    while (asked < answers.length && out.split('decidir luego: ').length - 1 > asked) child.stdin.write(answers[asked++])
-  })
-  await new Promise(done => child.on('close', done))
+  const { out } = await inTerminal(p, ['issues.csv'], [['decidir luego: ', 'r\r'], ['decidir luego: ', 't\r']])
   assert.match(out, /0 conflictos pendientes/)
   assert.deepEqual([p.task('#11').title, p.task('#11').status], ['Otro título', 'Done'])
   const again = await p.sync(['issues.csv'])

@@ -3,7 +3,7 @@
 // main.ts
 import { existsSync as existsSync3 } from "node:fs";
 import path5 from "node:path";
-import { createInterface } from "node:readline/promises";
+import { createInterface as createInterface2 } from "node:readline/promises";
 import { parseArgs } from "node:util";
 
 // ../package.json
@@ -1202,6 +1202,18 @@ function connect(base, project, key, t, shared) {
     }
   };
 }
+async function readLists(api, base, settings, order, levels, shared) {
+  const statuses = readStatuses(await api.call("GET", urls.statuses(base)));
+  if (!statuses) throw new Problem(shared.unexpected("issue_statuses"));
+  let priorities = [];
+  const warnings = [];
+  try {
+    priorities = readPriorities(await api.call("GET", urls.priorities(base))) ?? [];
+  } catch (error) {
+    warnings.push(error.message);
+  }
+  return { ...mapped(statuses, priorities, settings, order, levels), warnings };
+}
 async function readApi(settings, key, order, levels, t, shared) {
   const base = normalizeUrl(settings.url);
   if (!base) throw new Problem(t.needUrl);
@@ -1211,15 +1223,8 @@ async function readApi(settings, key, order, levels, t, shared) {
   if (!/^[\x21-\x7e]+$/.test(key)) throw new Problem(t.badKey);
   const api = connect(base, project, key, t, shared);
   await api.call("GET", urls.project(base, project));
-  const statuses = readStatuses(await api.call("GET", urls.statuses(base)));
-  if (!statuses) throw new Problem(shared.unexpected("issue_statuses"));
-  let priorities = [];
-  const warnings = base.startsWith("http://") ? [t.plainHttp] : [];
-  try {
-    priorities = readPriorities(await api.call("GET", urls.priorities(base))) ?? [];
-  } catch (error) {
-    warnings.push(error.message);
-  }
+  const map = await readLists(api, base, settings, order, levels, shared);
+  const warnings = [...base.startsWith("http://") ? [t.plainHttp] : [], ...map.warnings];
   const issues = /* @__PURE__ */ new Map();
   for (let offset = 0; ; offset += PAGE) {
     const page = readIssues(await api.call("GET", urls.issues(base, project, offset, settings.onlyMine)));
@@ -1227,7 +1232,6 @@ async function readApi(settings, key, order, levels, t, shared) {
     for (const issue of page.issues) issues.set(issue.id, issue);
     if (page.issues.length === 0 || offset + PAGE >= page.total) break;
   }
-  const map = mapped(statuses, priorities, settings, order, levels);
   const all = [...issues.values()];
   return {
     ...map,
@@ -1241,6 +1245,164 @@ async function readApi(settings, key, order, levels, t, shared) {
 }
 var namesIssue = (ref, key) => ref === `#${key}` || ref.endsWith(`/issues/${key}`);
 var isRefOf = (ref, key, base) => ref === `#${key}` || ref === refFor(base, Number(key));
+
+// setup.ts
+import { createInterface } from "node:readline/promises";
+import { Writable } from "node:stream";
+function openPrompt(t, say2) {
+  let isMuted = false;
+  const output = new Writable({
+    write(chunk, _encoding, done) {
+      if (!isMuted) process.stdout.write(chunk);
+      done();
+    }
+  });
+  const reader = createInterface({ input: process.stdin, output, terminal: true });
+  const closed = new Promise((done) => reader.once("close", () => done(null)));
+  async function line(question) {
+    const answer = await Promise.race([reader.question(question), closed]);
+    if (answer === null) {
+      process.stdout.write("\n");
+      throw new Problem(t.setupLeft);
+    }
+    return answer.trim();
+  }
+  async function yes(question) {
+    for (; ; ) {
+      const answer = (await line(`${question} ${t.yesNo} `)).toLowerCase();
+      if (!answer || /^(s|si|sí|y|yes)$/.test(answer)) return true;
+      if (/^(n|no)$/.test(answer)) return false;
+    }
+  }
+  async function pick(question, choices, preset) {
+    say2(question);
+    choices.forEach((one, i) => say2(`  ${i + 1}) ${one}`));
+    for (; ; ) {
+      const answer = await line(`${t.number} [${preset}]: `);
+      const n = answer === "" ? preset : Number(answer);
+      if (Number.isInteger(n) && n >= 1 && n <= choices.length) return n - 1;
+    }
+  }
+  async function secret(question) {
+    process.stdout.write(question);
+    isMuted = true;
+    try {
+      return await line("");
+    } finally {
+      isMuted = false;
+      process.stdout.write("\n");
+    }
+  }
+  return { line, yes, pick, secret, close: () => reader.close() };
+}
+async function projectsOf(api, base) {
+  const found = /* @__PURE__ */ new Map();
+  for (let offset = 0; ; offset += 100) {
+    const page = JSON.parse(await api.call("GET", `${base}/projects.json?limit=100&offset=${offset}`));
+    const list = Array.isArray(page.projects) ? page.projects : [];
+    for (const one of list) if (typeof one?.identifier === "string") found.set(one.identifier, { identifier: one.identifier, name: String(one.name ?? "") });
+    if (list.length === 0 || offset + 100 >= Number(page.total_count ?? 0)) return [...found.values()];
+  }
+}
+var fold5 = (text2) => text2.normalize("NFD").replace(new RegExp("\\p{M}", "gu"), "").toLowerCase();
+async function pickProject(prompt, projects, preset, t, say2) {
+  const MOST = 20;
+  let shown = projects;
+  for (; ; ) {
+    say2(t.whichProject);
+    shown.slice(0, MOST).forEach((one, i) => say2(`  ${i + 1}) ${one.name} (${one.identifier})`));
+    if (shown.length > MOST) say2(`  ${t.moreProjects(shown.length - MOST)}`);
+    const known = projects.find((one) => one.identifier === preset);
+    const answer = await prompt.line(`${t.numberOrSearch}${known ? ` [${known.identifier}]` : ""}: `);
+    if (!answer && known) return known.identifier;
+    const exact = projects.find((one) => one.identifier === answer);
+    if (exact) return exact.identifier;
+    const at = /^\d+$/.test(answer) ? shown.slice(0, MOST)[Number(answer) - 1] : void 0;
+    if (at) return at.identifier;
+    const found = projects.filter((one) => fold5(`${one.name} ${one.identifier}`).includes(fold5(answer)));
+    if (found.length === 0) say2(t.noneFound(answer));
+    shown = found.length > 0 ? found : projects;
+  }
+}
+async function askSetup(prompt, settings, envKey, order, levels, t, shared, say2) {
+  const next = { ...settings, statusMap: { ...settings.statusMap }, priorityMap: { ...settings.priorityMap } };
+  const isCsv = await prompt.pick(t.whichSource, [t.sourceApi, t.sourceCsv], 1) === 1;
+  let preset = next.project;
+  for (; ; ) {
+    say2();
+    const answer = await prompt.line(`${isCsv ? t.askUrlCsv : t.askUrl}${next.url ? ` [${next.url}]` : ""}: `);
+    if (!answer && (next.url || isCsv)) break;
+    const page = /^(.*?)\/projects\/([^/?#]+)/.exec(answer);
+    const url = normalizeUrl(page?.[1] ?? answer);
+    if (!url || new URL(url).username || new URL(url).password || /[?#]/.test(url)) {
+      say2(shared.badUrl);
+      continue;
+    }
+    next.url = url;
+    if (page?.[2]) preset = decodeURIComponent(page[2]);
+    break;
+  }
+  if (isCsv) return { settings: next };
+  if (next.url.startsWith("http://")) say2(`! ${t.plainHttp}`);
+  let key = envKey;
+  let projects = [];
+  for (; ; ) {
+    if (key) say2(t.usingKey);
+    else {
+      say2();
+      say2(t.whereKey);
+      key = await prompt.secret(t.askKey);
+    }
+    try {
+      if (!key) continue;
+      if (!/^[\x21-\x7e]+$/.test(key)) throw new Problem(t.badKey);
+      const api = connect(next.url, "", key, t, shared);
+      await api.call("GET", urls.currentUser(next.url));
+      projects = await projectsOf(api, next.url);
+      break;
+    } catch (error) {
+      if (!(error instanceof Problem) && !(error instanceof SyntaxError)) throw error;
+      const isElsewhere = error instanceof SyntaxError || error.message === shared.noProject("");
+      say2(`! ${isElsewhere ? t.notRedmine(next.url) : error.message}`);
+      if (error instanceof Problem && (error.message === t.wrongKey || error.message === t.badKey)) {
+        key = "";
+        continue;
+      }
+      throw new Problem(t.setupLeft);
+    }
+  }
+  say2(t.keyWorks);
+  if (projects.length === 0) throw new Problem(t.noProjects);
+  say2();
+  next.project = await pickProject(prompt, projects, preset, t, say2);
+  say2();
+  next.onlyMine = await prompt.pick(t.whichIssues, [t.issuesAll, t.issuesMine], next.onlyMine ? 2 : 1) === 1;
+  say2();
+  next.textFormat = await prompt.pick(t.whichFormat, [t.formatTextile, t.formatMarkdown], next.textFormat === "markdown" ? 2 : 1) === 1 ? "markdown" : "textile";
+  const lists = await readLists(connect(next.url, next.project, key, t, shared), next.url, next, order, levels, shared);
+  const maps = [
+    { title: t.mapStatus, names: lists.statuses.map((one) => one.name), map: lists.names.status, targets: order, canSkip: false },
+    { title: t.mapPriority, names: lists.priorities.map((one) => one.name), map: lists.names.priority, targets: levels, canSkip: true }
+  ];
+  for (const { title, names, map, targets, canSkip } of maps) {
+    if (names.length === 0) continue;
+    for (; ; ) {
+      say2();
+      say2(`${title} (Redmine \u2192 ${t.yours}):`);
+      names.forEach((name2, i) => say2(`  ${i + 1}) ${name2} \u2192 ${map[name2] || t.leftAlone}`));
+      const answer = await prompt.line(t.changeOne);
+      if (!answer) break;
+      const name = names[Number(answer) - 1];
+      if (name === void 0) continue;
+      const choices = [...targets, ...canSkip ? [t.leftAlone] : []];
+      const now2 = targets.findIndex((one) => one === map[name]);
+      map[name] = targets[await prompt.pick(`${name} \u2192`, choices, now2 >= 0 ? now2 + 1 : choices.length)] ?? "";
+    }
+  }
+  next.statusMap = lists.names.status;
+  next.priorityMap = lists.names.priority;
+  return { settings: next, key };
+}
 
 // state.ts
 import { createHash } from "node:crypto";
@@ -1769,7 +1931,8 @@ var en2 = {
   help: `backlog-sync: a task board for the terminal, in step with Redmine.
 
 Tasks (Markdown files in the project's backlog folder):
-  backlog-sync init            prepares this folder to hold tasks
+  backlog-sync setup           asks what it needs and sets everything up (start here)
+  backlog-sync init            only prepares this folder to hold tasks
   backlog-sync board           shows the board (--all: every finished task)
   backlog-sync show 3          shows a task
   backlog-sync new "Title"     creates one; takes --text --status --priority --label --parent
@@ -1812,7 +1975,7 @@ The API key is read from the REDMINE_API_KEY environment variable, and is never 
   oneFile: "Give one CSV file only.",
   csvBoth: "A CSV is read only: --mode both needs the API.",
   noBacklog: "The program given with --backlog could not be started.",
-  noProjectHere: "There are no tasks in this folder yet. Go to your project\u2019s folder, or prepare this one with: backlog-sync init",
+  noProjectHere: "There are no tasks in this folder yet. Go to your project\u2019s folder, or set this one up with: backlog-sync setup",
   badState: (file, why) => `Could not read what was kept of this project (${file}): ${why}`,
   noList: (why) => `The tasks could not be read: ${why}`,
   needUrl: "Reading the API needs Redmine\u2019s URL: backlog-sync --url https://redmine.example.com --project my-app\nWith no API key, export the issues to CSV and run: backlog-sync issues.csv",
@@ -1852,6 +2015,44 @@ The API key is read from the REDMINE_API_KEY environment variable, and is never 
   keySet: "set",
   keyMissing: "not set",
   yourTask: "Your task",
+  setupIntro: "Setup. Enter accepts what is between [brackets]; Ctrl+C leaves.",
+  setupLeft: "Setup left unfinished: the Redmine settings were not changed. Run it again with: backlog-sync setup",
+  needTerminal: "The setup asks questions, so it needs an interactive terminal. Without one, use the options in backlog-sync help.",
+  yesNo: "[Y/n]",
+  number: "Number",
+  yours: "yours",
+  askHere: (folder) => `This folder has no tasks yet: ${folder}
+Keep this project\u2019s tasks here (in a \u201Cbacklog\u201D folder)?`,
+  askStatuses: "Your statuses, in order and separated by commas",
+  whichSource: "Where do the issues come from?",
+  sourceApi: "Redmine\u2019s API (needs your API key)",
+  sourceCsv: "A CSV file exported from Redmine",
+  askUrl: "Your Redmine\u2019s address (you can paste the project\u2019s page)",
+  askUrlCsv: "Your Redmine\u2019s address, so tasks link to it (optional, Enter to skip)",
+  usingKey: "Using the key in REDMINE_API_KEY.",
+  whereKey: "Your API key is in Redmine: My account \u2192 API access key \u2192 Show.",
+  askKey: "Paste it here (it is not shown, and not saved): ",
+  notRedmine: (url) => `${url} does not answer as Redmine\u2019s API: check the address, or ask whether its REST API is enabled.`,
+  keyWorks: "The key works.",
+  noProjects: "That key can see no project in Redmine.",
+  whichProject: "Which project is connected to this folder?",
+  moreProjects: (n) => `\u2026 and ${n} more: type part of the name to search`,
+  numberOrSearch: "Number, or part of the name",
+  noneFound: (text2) => `No project has \u201C${text2}\u201D.`,
+  whichIssues: "Which issues?",
+  issuesAll: "All of the project",
+  issuesMine: "Only those assigned to me",
+  whichFormat: "How does your Redmine write a heading in a description? (If unsure, press Enter)",
+  formatTextile: "\u201Ch2. Title\u201D (Textile)",
+  formatMarkdown: "\u201C## Title\u201D (Markdown)",
+  changeOne: "Enter if they are right, or the number to change: ",
+  setupSaved: (file) => `Saved in ${file} (without the key).`,
+  askPreview: "See now what it would bring, without changing anything?",
+  askGo: "Do it now?",
+  nextCsv: "Export the issues to CSV and run: backlog-sync issues.csv",
+  nextApi: "To sync: backlog-sync",
+  nextKey: "The key is not saved. In each new terminal, set it first: read -rs REDMINE_API_KEY && export REDMINE_API_KEY",
+  nextKeyWindows: 'The key is not saved. In each new terminal (PowerShell), set it first: $env:REDMINE_API_KEY = Read-Host "API key"',
   none: "(none)",
   more: (n) => `${n} earlier (board --all)`,
   isArchived: "archived",
@@ -1875,7 +2076,8 @@ var es2 = {
   help: `backlog-sync: un tablero de tareas en la terminal, al d\xEDa con Redmine.
 
 Tareas (archivos Markdown en la carpeta backlog del proyecto):
-  backlog-sync init            prepara esta carpeta para guardar tareas
+  backlog-sync setup           te pregunta lo necesario y lo deja configurado (empieza por aqu\xED)
+  backlog-sync init            solo prepara esta carpeta para guardar tareas
   backlog-sync board           muestra el tablero (--all: todas las terminadas)
   backlog-sync show 3          muestra una tarea
   backlog-sync new "T\xEDtulo"    crea una; admite --text --status --priority --label --parent
@@ -1918,7 +2120,7 @@ La clave de API se lee de la variable de entorno REDMINE_API_KEY; nunca se guard
   oneFile: "Indica un solo archivo CSV.",
   csvBoth: "Un CSV es de solo lectura: --mode both necesita la API.",
   noBacklog: "No se pudo iniciar el programa indicado con --backlog.",
-  noProjectHere: "Esta carpeta a\xFAn no tiene tareas. Ve a la de tu proyecto, o prepara esta con: backlog-sync init",
+  noProjectHere: "Esta carpeta a\xFAn no tiene tareas. Ve a la de tu proyecto, o configura esta con: backlog-sync setup",
   badState: (file, why) => `No se pudo leer lo guardado de este proyecto (${file}): ${why}`,
   noList: (why) => `No se pudieron leer las tareas: ${why}`,
   needUrl: "Para leer la API hace falta la URL de Redmine: backlog-sync --url https://redmine.example.com --project mi-app\nSin clave de API, exporta las peticiones a CSV y ejecuta: backlog-sync issues.csv",
@@ -1958,6 +2160,44 @@ La clave de API se lee de la variable de entorno REDMINE_API_KEY; nunca se guard
   keySet: "puesta",
   keyMissing: "sin poner",
   yourTask: "Tu tarea",
+  setupIntro: "Configuraci\xF3n. Intro acepta lo que va entre [corchetes]; Ctrl+C sale.",
+  setupLeft: "Configuraci\xF3n sin terminar: no se cambi\xF3 la conexi\xF3n con Redmine. Vuelve a empezar con: backlog-sync setup",
+  needTerminal: "El configurador hace preguntas, as\xED que necesita una terminal interactiva. Sin ella, usa las opciones de backlog-sync help.",
+  yesNo: "[S/n]",
+  number: "N\xFAmero",
+  yours: "tuyo",
+  askHere: (folder) => `Esta carpeta a\xFAn no tiene tareas: ${folder}
+\xBFGuardar aqu\xED las de este proyecto (en una carpeta \xABbacklog\xBB)?`,
+  askStatuses: "Tus estados, en orden y separados por comas",
+  whichSource: "\xBFDe d\xF3nde salen las peticiones?",
+  sourceApi: "De la API de Redmine (necesita tu clave de API)",
+  sourceCsv: "De un archivo CSV exportado de Redmine",
+  askUrl: "Direcci\xF3n de tu Redmine (puedes pegar la p\xE1gina del proyecto)",
+  askUrlCsv: "Direcci\xF3n de tu Redmine, para enlazar las tareas (opcional, Intro para saltar)",
+  usingKey: "Se usa la clave de REDMINE_API_KEY.",
+  whereKey: "Tu clave de API est\xE1 en Redmine: Mi cuenta \u2192 Clave de acceso de la API \u2192 Mostrar.",
+  askKey: "P\xE9gala aqu\xED (no se muestra ni se guarda): ",
+  notRedmine: (url) => `${url} no responde como la API de Redmine: revisa la direcci\xF3n, o pregunta si su API REST est\xE1 activada.`,
+  keyWorks: "La clave funciona.",
+  noProjects: "Esa clave no puede ver ning\xFAn proyecto en Redmine.",
+  whichProject: "\xBFQu\xE9 proyecto se conecta a esta carpeta?",
+  moreProjects: (n) => `\u2026 y ${n} m\xE1s: escribe parte del nombre para buscar`,
+  numberOrSearch: "N\xFAmero, o parte del nombre",
+  noneFound: (text2) => `Ning\xFAn proyecto tiene \xAB${text2}\xBB.`,
+  whichIssues: "\xBFQu\xE9 peticiones?",
+  issuesAll: "Todas las del proyecto",
+  issuesMine: "Solo las asignadas a m\xED",
+  whichFormat: "\xBFC\xF3mo escribe tu Redmine un t\xEDtulo dentro de una descripci\xF3n? (Si no lo sabes, pulsa Intro)",
+  formatTextile: "\xABh2. T\xEDtulo\xBB (Textile)",
+  formatMarkdown: "\xAB## T\xEDtulo\xBB (Markdown)",
+  changeOne: "Intro si est\xE1n bien, o el n\xFAmero que quieras cambiar: ",
+  setupSaved: (file) => `Guardado en ${file} (sin la clave).`,
+  askPreview: "\xBFVer ahora qu\xE9 traer\xEDa, sin cambiar nada?",
+  askGo: "\xBFHacerlo ahora?",
+  nextCsv: "Exporta las peticiones a CSV y ejecuta: backlog-sync issues.csv",
+  nextApi: "Para sincronizar: backlog-sync",
+  nextKey: "La clave no se guarda. En cada terminal nueva, ponla antes: read -rs REDMINE_API_KEY && export REDMINE_API_KEY",
+  nextKeyWindows: 'La clave no se guarda. En cada terminal nueva (PowerShell), ponla antes: $env:REDMINE_API_KEY = Read-Host "Clave de API"',
   none: "(ninguna)",
   more: (n) => `${n} anteriores (board --all)`,
   isArchived: "archivada",
@@ -2521,7 +2761,25 @@ async function main() {
   if (!command && first !== "init" && positionals.length > 1) throw new Problem(t.oneFile);
   const file = first;
   if (file !== void 0 && options.mode === "both") throw new Problem(t.csvBoth);
-  const config = configCandidates(process.cwd(), 64).find((one) => existsSync3(one));
+  let config = configCandidates(process.cwd(), 64).find((one) => existsSync3(one));
+  const isSetup = first === "setup";
+  if (isSetup) {
+    if (positionals.length > 1) throw new Problem(t.badWords("setup"));
+    if (!process.stdin.isTTY || !process.stdout.isTTY) throw new Problem(t.needTerminal);
+    say(t.setupIntro);
+    say();
+    if (!config) {
+      const prompt = openPrompt(t, say);
+      try {
+        if (!await prompt.yes(t.askHere(process.cwd()))) throw new Problem(t.setupLeft);
+        const typed = (await prompt.line(`${t.askStatuses} [${DEFAULT_STATUSES.join(", ")}]: `)).split(",").map((one) => one.trim()).filter(Boolean);
+        config = initProject(process.cwd(), typed.length > 0 ? [...new Set(typed)] : DEFAULT_STATUSES);
+      } finally {
+        prompt.close();
+      }
+      say();
+    }
+  }
   if (first === "init") {
     if (positionals.length > 1) throw new Problem(t.badWords("init"));
     if (config) return say(t.already(path5.dirname(config))), 0;
@@ -2556,7 +2814,48 @@ async function main() {
     state.settings.excluded = [.../* @__PURE__ */ new Set([...state.settings.excluded, ...own])];
     say(t.bothOn(own.length));
   }
+  const envKey = (process.env.REDMINE_API_KEY ?? "").trim();
   const isDryRun = options["dry-run"] === true;
+  if (isSetup) {
+    const prompt = openPrompt(t, say);
+    let answers;
+    let isPreview = false;
+    try {
+      answers = await askSetup(prompt, state.settings, envKey, order, levels, t, shared, say);
+      state.settings = answers.settings;
+      saveState(kept, root, state);
+      say();
+      say(t.setupSaved(kept));
+      isPreview = answers.key !== void 0 && await prompt.yes(t.askPreview);
+    } finally {
+      prompt.close();
+    }
+    if (answers.key === void 0) return say(t.nextCsv), 0;
+    const next = envKey ? t.nextApi : `${process.platform === "win32" ? t.nextKeyWindows : t.nextKey}
+${t.nextApi}`;
+    if (isPreview) {
+      say();
+      await syncNow({ state: structuredClone(state), key: answers.key, isDryRun: true });
+      const again = openPrompt(t, say);
+      let isGo;
+      try {
+        say();
+        isGo = await again.yes(t.askGo);
+      } finally {
+        again.close();
+      }
+      if (isGo) {
+        say();
+        const code = await syncNow({ state, key: answers.key, isDryRun: false });
+        say();
+        say(next);
+        return code;
+      }
+    }
+    say();
+    say(next);
+    return 0;
+  }
   if (!isDryRun) saveState(kept, root, state);
   if (options.config) {
     const { url, project, mode, onlyMine, textFormat, structure, statusMap, priorityMap } = state.settings;
@@ -2575,65 +2874,68 @@ async function main() {
     say(`${t.keptIn}: ${kept}`);
     return 0;
   }
-  const source = file !== void 0 ? readCsv(file, state.settings, order, levels, shared) : await readApi(state.settings, (process.env.REDMINE_API_KEY ?? "").trim(), order, levels, t, shared);
-  for (const pair of options.status ?? []) checkName(pair, source.statuses);
-  for (const pair of options.priority ?? []) checkName(pair, source.priorities);
-  function checkName(pair, list) {
-    const name = pair.slice(0, pair.lastIndexOf("=")).trim();
-    if (!list.some((one) => one.name === name)) source.warnings.push(t.notInRedmine(name));
-  }
-  const fresh = mappingLines(source.fresh, t);
-  if (fresh.length > 0) for (const line of [...fresh, t.mapHint, ""]) say(line);
-  state.settings.statusMap = source.names.status;
-  state.settings.priorityMap = source.names.priority;
-  const terminal = process.stdin.isTTY && process.stdout.isTTY ? createInterface({ input: process.stdin, output: process.stdout }) : void 0;
-  let isClosed = false;
-  const closed = new Promise((done) => {
-    terminal?.once("close", () => {
-      isClosed = true;
-      done(null);
+  return syncNow({ file, state, key: envKey, isDryRun });
+  async function syncNow({ file: file2, state: state2, key, isDryRun: isDryRun2 }) {
+    const source = file2 !== void 0 ? readCsv(file2, state2.settings, order, levels, shared) : await readApi(state2.settings, key, order, levels, t, shared);
+    for (const pair of options.status ?? []) checkName(pair, source.statuses);
+    for (const pair of options.priority ?? []) checkName(pair, source.priorities);
+    function checkName(pair, list) {
+      const name = pair.slice(0, pair.lastIndexOf("=")).trim();
+      if (!list.some((one) => one.name === name)) source.warnings.push(t.notInRedmine(name));
+    }
+    const fresh = mappingLines(source.fresh, t);
+    if (fresh.length > 0) for (const line of [...fresh, t.mapHint, ""]) say(line);
+    state2.settings.statusMap = source.names.status;
+    state2.settings.priorityMap = source.names.priority;
+    const terminal = process.stdin.isTTY && process.stdout.isTTY ? createInterface2({ input: process.stdin, output: process.stdout }) : void 0;
+    let isClosed = false;
+    const closed = new Promise((done) => {
+      terminal?.once("close", () => {
+        isClosed = true;
+        done(null);
+      });
     });
-  });
-  async function ask(conflict, title) {
-    if (!terminal || isClosed) return null;
-    say();
-    say(`${t.conflict(conflict.key, `${conflict.taskId} ${title}`, shared.fieldNames[conflict.field] ?? conflict.field)}`);
-    say(`  Redmine:     ${excerpt(conflict.remote, conflict.local, shared.empty)}`);
-    say(`  ${`${t.yourTask}:`.padEnd(12)} ${excerpt(conflict.local, conflict.remote, shared.empty)}`);
-    for (; ; ) {
-      const answer = (await Promise.race([terminal.question(t.ask), closed]))?.trim().toLowerCase();
-      if (!answer) return null;
-      if (answer === t.remoteAnswer) return "remote";
-      if (answer === t.localAnswer) return "local";
+    async function ask(conflict, title) {
+      if (!terminal || isClosed) return null;
+      say();
+      say(`${t.conflict(conflict.key, `${conflict.taskId} ${title}`, shared.fieldNames[conflict.field] ?? conflict.field)}`);
+      say(`  Redmine:     ${excerpt(conflict.remote, conflict.local, shared.empty)}`);
+      say(`  ${`${t.yourTask}:`.padEnd(12)} ${excerpt(conflict.local, conflict.remote, shared.empty)}`);
+      for (; ; ) {
+        const answer = (await Promise.race([terminal.question(t.ask), closed]))?.trim().toLowerCase();
+        if (!answer) return null;
+        if (answer === t.remoteAnswer) return "remote";
+        if (answer === t.localAnswer) return "local";
+      }
     }
-  }
-  let result;
-  try {
-    result = await sync({ source, state, backlog, isDryRun, t, shared, say, ask });
-  } finally {
-    terminal?.close();
-    if (!isDryRun) saveState(kept, root, state);
-  }
-  if (result.conflicts.length > 0) {
-    say();
-    say(t.pending);
-    for (const one of result.conflicts) {
-      const values = one.field === "description" ? "" : `: Redmine \xAB${one.remote ?? ""}\xBB \xB7 ${t.yourTask} \xAB${one.local ?? ""}\xBB`;
-      say(`  #${one.key} (${one.taskId}) ${shared.fieldNames[one.field]}${values}`);
+    let result;
+    try {
+      result = await sync({ source, state: state2, backlog, isDryRun: isDryRun2, t, shared, say, ask });
+    } finally {
+      terminal?.close();
+      if (!isDryRun2) saveState(kept, root, state2);
     }
-    if (!terminal) say(`  ${t.pendingHint}`);
-  }
-  if (result.differs.length > 0) {
+    if (result.conflicts.length > 0) {
+      say();
+      say(t.pending);
+      for (const one of result.conflicts) {
+        const values = one.field === "description" ? "" : `: Redmine \xAB${one.remote ?? ""}\xBB \xB7 ${t.yourTask} \xAB${one.local ?? ""}\xBB`;
+        say(`  #${one.key} (${one.taskId}) ${shared.fieldNames[one.field]}${values}`);
+      }
+      if (!terminal) say(`  ${t.pendingHint}`);
+    }
+    if (result.differs.length > 0) {
+      say();
+      say(t.differs);
+      for (const line of result.differs) say(`  ${line}`);
+    }
+    if (store.unread.size > 0) result.warnings.push(t.unread([...store.unread].join(", ")));
     say();
-    say(t.differs);
-    for (const line of result.differs) say(`  ${line}`);
+    for (const line of result.warnings) complain(`! ${line}`);
+    say(t.done({ read: source.items.length, ...result, conflicts: result.conflicts.length }));
+    if (isDryRun2) say(t.dryRun);
+    return result.isPartial ? 1 : 0;
   }
-  if (store.unread.size > 0) result.warnings.push(t.unread([...store.unread].join(", ")));
-  say();
-  for (const line of result.warnings) complain(`! ${line}`);
-  say(t.done({ read: source.items.length, ...result, conflicts: result.conflicts.length }));
-  if (isDryRun) say(t.dryRun);
-  return result.isPartial ? 1 : 0;
 }
 main().catch((error) => {
   complain(error instanceof Problem ? error.message : String(error?.stack ?? error));

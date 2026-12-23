@@ -50,6 +50,30 @@ export function project(t, { isBare = false } = {}) {
   }
 }
 
+/** Runs the command in a real terminal; each answer waits for its question. Linux only. */
+export function inTerminal(p, argv, answers, extra = {}) {
+  const line = [process.execPath, COMMAND, ...ENGINE, '--lang', 'es', ...argv].map(one => `'${one}'`).join(' ')
+  const child = spawn('script', ['-qec', line, '/dev/null'], { cwd: p.root, env: { ...p.env, ...extra } })
+  const left = [...answers]
+  let out = ''
+  let from = 0
+  child.stdout.on('data', text => {
+    out += text
+    for (let at; left.length > 0 && (at = out.indexOf(left[0][0], from)) >= 0; ) {
+      from = at + left[0][0].length
+      child.stdin.write(left.shift()[1])
+    }
+  })
+  // A question that never came would leave it waiting.
+  const timer = setTimeout(() => child.kill(), 30_000)
+  return new Promise(done =>
+    child.on('close', code => {
+      clearTimeout(timer)
+      done({ code, out, left })
+    }),
+  )
+}
+
 /** A Redmine in memory: enough of its API, and every write it got. */
 export async function redmine(t, issues) {
   const writes = []
@@ -86,6 +110,11 @@ export async function redmine(t, issues) {
         return send(201, { issue: full(made) })
       }
       if (id) return send(200, { issue: full(world.issues.find(one => one.id === id)) })
+      if (url.pathname === '/users/current.json') return send(200, { user: { id: 7 } })
+      if (url.pathname === '/projects.json') {
+        const list = [{ identifier: 'otro', name: 'Otro' }, { identifier: 'demo', name: 'Aplicación de prueba' }]
+        return send(200, { projects: list, total_count: list.length })
+      }
       if (url.pathname === '/projects/demo.json') return send(200, { project: { id: 1 } })
       if (url.pathname === '/issue_statuses.json') return send(200, { issue_statuses: statuses })
       if (url.pathname === '/enumerations/issue_priorities.json') return send(200, { issue_priorities: priorities })
