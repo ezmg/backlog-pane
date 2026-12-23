@@ -135,6 +135,14 @@ test('a column the file lacks this time does not lose a local change', async t =
   assert.equal(p.task('#11').status, 'Done')
 })
 
+test('help, as a word or an option', async t => {
+  const p = project(t)
+  const { code, out } = await p.sync(['help'])
+  assert.equal(code, 0)
+  assert.match(out, /Qué hace:/)
+  assert.equal((await p.sync(['--help'])).out, out)
+})
+
 test('files and options that are not right', async t => {
   const p = project(t)
   p.write('bad.csv', 'a,b\n1,2\n')

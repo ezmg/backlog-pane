@@ -7,6 +7,16 @@ const en = {
 
   backlog-sync issues.csv      reads a CSV Redmine exported (never writes to Redmine)
   backlog-sync                 reads Redmine's API; needs --url, --project and REDMINE_API_KEY
+  backlog-sync help            shows this help
+
+What it does:
+  - creates a task for each issue, and updates its title, status, priority and description
+  - puts the type as a label, and subtasks under their parent
+  - asks which side to keep when both changed the same field
+  - lists what you changed in Backlog.md, to copy into Redmine by hand
+  - with --mode both, sends your changes and new tasks to Redmine
+  - never deletes anything, on either side
+Each folder is connected to one Redmine project. To see the board: backlog board
 
 Run it inside a project with Backlog.md. Options are remembered for the project:
   --url <url>                  Redmine's URL; with a CSV, tasks link to it instead of "#12"
@@ -79,6 +89,16 @@ const es: Texts = {
 
   backlog-sync issues.csv      lee un CSV exportado por Redmine (nunca escribe en Redmine)
   backlog-sync                 lee la API de Redmine; necesita --url, --project y REDMINE_API_KEY
+  backlog-sync help            muestra esta ayuda
+
+Qué hace:
+  - crea una tarea por petición, y actualiza su título, estado, prioridad y descripción
+  - pone el tipo como etiqueta, y las subtareas bajo su padre
+  - pregunta con qué lado quedarse si el mismo campo cambió en los dos
+  - lista lo que cambiaste en Backlog.md, para pasarlo a mano a Redmine
+  - con --mode both, envía a Redmine tus cambios y las tareas nuevas
+  - nunca borra nada, en ningún lado
+Cada carpeta se conecta a un proyecto de Redmine. Para ver el tablero: backlog board
 
 Ejecútalo dentro de un proyecto con Backlog.md. Estas opciones se recuerdan para el proyecto:
   --url <url>                  la URL de Redmine; con un CSV, las tareas enlazan a ella en vez de a "#12"

@@ -1474,6 +1474,16 @@ var en2 = {
 
   backlog-sync issues.csv      reads a CSV Redmine exported (never writes to Redmine)
   backlog-sync                 reads Redmine's API; needs --url, --project and REDMINE_API_KEY
+  backlog-sync help            shows this help
+
+What it does:
+  - creates a task for each issue, and updates its title, status, priority and description
+  - puts the type as a label, and subtasks under their parent
+  - asks which side to keep when both changed the same field
+  - lists what you changed in Backlog.md, to copy into Redmine by hand
+  - with --mode both, sends your changes and new tasks to Redmine
+  - never deletes anything, on either side
+Each folder is connected to one Redmine project. To see the board: backlog board
 
 Run it inside a project with Backlog.md. Options are remembered for the project:
   --url <url>                  Redmine's URL; with a CSV, tasks link to it instead of "#12"
@@ -1542,6 +1552,16 @@ var es2 = {
 
   backlog-sync issues.csv      lee un CSV exportado por Redmine (nunca escribe en Redmine)
   backlog-sync                 lee la API de Redmine; necesita --url, --project y REDMINE_API_KEY
+  backlog-sync help            muestra esta ayuda
+
+Qu\xE9 hace:
+  - crea una tarea por petici\xF3n, y actualiza su t\xEDtulo, estado, prioridad y descripci\xF3n
+  - pone el tipo como etiqueta, y las subtareas bajo su padre
+  - pregunta con qu\xE9 lado quedarse si el mismo campo cambi\xF3 en los dos
+  - lista lo que cambiaste en Backlog.md, para pasarlo a mano a Redmine
+  - con --mode both, env\xEDa a Redmine tus cambios y las tareas nuevas
+  - nunca borra nada, en ning\xFAn lado
+Cada carpeta se conecta a un proyecto de Redmine. Para ver el tablero: backlog board
 
 Ejec\xFAtalo dentro de un proyecto con Backlog.md. Estas opciones se recuerdan para el proyecto:
   --url <url>                  la URL de Redmine; con un CSV, las tareas enlazan a ella en vez de a "#12"
@@ -2021,7 +2041,7 @@ async function main() {
   const language = languageOf(options.lang);
   const t = texts(language);
   const shared = strings(language);
-  if (options.help) return say(t.help), 0;
+  if (options.help || positionals.length === 1 && positionals[0] === "help") return say(t.help), 0;
   if (options.version) return say(version), 0;
   if (options.lang !== void 0 && !["en", "es"].includes(options.lang)) throw new Problem(t.badOption("--lang", options.lang));
   if (positionals.length > 1) throw new Problem(t.oneFile);

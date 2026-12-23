@@ -123,7 +123,7 @@ async function main(): Promise<number> {
   const language = languageOf(options.lang)
   const t = texts(language)
   const shared = strings(language)
-  if (options.help) return say(t.help), 0
+  if (options.help || (positionals.length === 1 && positionals[0] === 'help')) return say(t.help), 0
   if (options.version) return say(version), 0
 
   if (options.lang !== undefined && !['en', 'es'].includes(options.lang)) throw new Problem(t.badOption('--lang', options.lang))

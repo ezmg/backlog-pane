@@ -413,7 +413,7 @@ de Backlog.md vale hasta que Redmine vuelva a cambiar ese campo.
 backlog-sync issues.csv --status "Resuelta=Done" --priority "Urgente=High"
 ```
 
-`backlog-sync --help` muestra todas las opciones, y `backlog-sync --config` la configuración
+`backlog-sync help` muestra todas las opciones, y `backlog-sync --config` la configuración
 del proyecto.
 
 **Dónde guarda las cosas.** Los enlaces, el último valor acordado de cada campo y las

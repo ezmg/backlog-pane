@@ -392,7 +392,7 @@ Backlog.md's holds until Redmine changes that field again.
 backlog-sync issues.csv --status "Resolved=Done" --priority "Urgent=High"
 ```
 
-`backlog-sync --help` shows every option, and `backlog-sync --config` the project's settings.
+`backlog-sync help` shows every option, and `backlog-sync --config` the project's settings.
 
 **Where it keeps things.** The links, each field's last agreed value and the mappings go in one
 file per project in your user folder, outside the repository, so they cannot end up in Git:
