@@ -1464,6 +1464,9 @@ import path4 from "node:path";
 // ../hooks/sync.ts
 var FIELDS = ["title", "status", "priority", "description"];
 var same = (a, b) => (a ?? "").replace(/\r\n/g, "\n").trimEnd() === (b ?? "").replace(/\r\n/g, "\n").trimEnd();
+var alike = (a, b) => a.replace(/\s+/g, " ").trim() === b.replace(/\s+/g, " ").trim();
+var settle = (mine, ...spellings) => spellings.find((one) => typeof one === "string" && alike(one, mine)) ?? mine;
+var isDescriptionNew = (item, link) => link !== void 0 && !item.skip?.includes("description") && !same(item.fields.description, link.base.description);
 function mergeField(base, local, remote, mode, askOnClash = false) {
   const mine = local === void 0 ? base : local;
   if (same(mine, remote)) return { agreed: remote };
@@ -2294,8 +2297,6 @@ var json = (text2) => {
   }
 };
 var same2 = (a, b) => (a ?? "").replace(/\r\n/g, "\n").trimEnd() === (b ?? "").replace(/\r\n/g, "\n").trimEnd();
-var alike = (a, b) => a.replace(/\s+/g, " ").trim() === b.replace(/\s+/g, " ").trim();
-var settle = (mine, ...spellings) => spellings.find((one) => typeof one === "string" && alike(one, mine)) ?? mine;
 var labelOf = (type) => type?.replace(/,/g, " ").trim() || void 0;
 async function each(list, work, atOnce = 6) {
   const queue = [...list];
@@ -2378,7 +2379,7 @@ async function sync(input) {
     if (!link || !task || skipped.has(item.key)) return;
     const mine = local.get(task.id);
     mine.fields.title = settle(task.title, item.fields.title, link.base.title);
-    const isDue = needsRead(task.updatedAt, state.lastSync) || state.dirty.includes(item.key) || !same2(item.fields.description, link.base.description);
+    const isDue = needsRead(task.updatedAt, state.lastSync) || state.dirty.includes(item.key) || isDescriptionNew(item, link);
     if (!item.skip?.includes("description") && isDue) {
       const run2 = await backlog(args.view(task.id));
       const detail = run2.ok ? readTaskView(json(run2.stdout)) : void 0;

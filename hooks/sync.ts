@@ -55,6 +55,21 @@ export type Plan = {
 const same = (a: string | null | undefined, b: string | null | undefined) =>
   (a ?? '').replace(/\r\n/g, '\n').trimEnd() === (b ?? '').replace(/\r\n/g, '\n').trimEnd()
 
+/** The same text but for the white space, which Backlog.md tidies when it saves. */
+const alike = (a: string, b: string) => a.replace(/\s+/g, ' ').trim() === b.replace(/\s+/g, ' ').trim()
+
+/** What Backlog.md holds, spelled as the tracker or the base has it when only white space differs. */
+export const settle = (mine: string, ...spellings: (string | null | undefined)[]) =>
+  spellings.find((one): one is string => typeof one === 'string' && alike(one, mine)) ?? mine
+
+/**
+ * Whether the tracker's description is not the one last agreed on. The
+ * task's own must then be read whatever its date: taking it for unchanged
+ * could overwrite an edit made, and kept, before an earlier sync.
+ */
+export const isDescriptionNew = (item: RemoteItem, link: Link | undefined) =>
+  link !== undefined && !item.skip?.includes('description') && !same(item.fields.description, link.base.description)
+
 /**
  * Merges one field three ways. `local` undefined: not read, so unchanged.
  * Returns what each side should take, or a conflict.

@@ -419,3 +419,23 @@ test('types and parents from the API: trackers as labels, subtasks under their p
     description: '- **one**\n- two',
   })
 })
+
+test('both ways: a description in conflict stays so on the next syncs', WITH_KEY, async ($, on) => {
+  const redmine = fakeRedmine({ issues: ISSUES })
+  const { clock, tasks } = world(on, { isStateful: true, tasks: [], http: redmine.http, store: settings({ mode: 'both', intervalMin: 0 }) })
+  await open($, clock)
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  await ui.press({ key: 'sync-now-board' })
+  const task = tasks.find(one => one.title === 'Login page') as FakeTask
+  task.description = 'Mine.'
+  redmine.issues.get(1)!.description = 'Theirs.'
+  await ui.press({ key: 'sync-now-board' })
+  // From then on, older than the last sync (the mocked clock starts at 1970).
+  task.updatedAt = '1969-12-31T23:59:00Z'
+  for (let i = 0; i < 2; i++) {
+    await ui.press({ key: 'sync-now-board' })
+    expect(task.description).toBe('Mine.')
+    expect(redmine.issues.get(1)?.description).toBe('Theirs.')
+  }
+  await ui.unmount()
+})

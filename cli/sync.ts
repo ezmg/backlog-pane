@@ -11,7 +11,7 @@
 import { args, createdId, errorLine, readTaskList, readTaskView } from '../hooks/cli'
 import type { Strings } from '../hooks/i18n'
 import { issueBody, issueIdOf, issueUrl, normalizeUrl } from '../hooks/redmine'
-import { FIELDS, changedFields, needsRead, plan } from '../hooks/sync'
+import { FIELDS, changedFields, isDescriptionNew, needsRead, plan, settle } from '../hooks/sync'
 import type { Change, Conflict, Field, Fields, LocalItem, RemoteItem } from '../hooks/sync'
 import { markdownToTextile } from '../hooks/textile'
 import type { TaskSummary } from '../types'
@@ -38,13 +38,6 @@ const json = (text: string): unknown => {
 
 const same = (a: string | null | undefined, b: string | null | undefined) =>
   (a ?? '').replace(/\r\n/g, '\n').trimEnd() === (b ?? '').replace(/\r\n/g, '\n').trimEnd()
-
-/** The same text but for the white space, which Backlog.md tidies when it saves. */
-const alike = (a: string, b: string) => a.replace(/\s+/g, ' ').trim() === b.replace(/\s+/g, ' ').trim()
-
-/** What Backlog.md has, as Redmine or the base spells it when only white space differs. */
-const settle = (mine: string, ...spellings: (string | null | undefined)[]) =>
-  spellings.find((one): one is string => typeof one === 'string' && alike(one, mine)) ?? mine
 
 const labelOf = (type: string | undefined) => type?.replace(/,/g, ' ').trim() || undefined
 
@@ -157,7 +150,7 @@ export async function sync(input: {
     if (!link || !task || skipped.has(item.key)) return
     const mine = local.get(task.id) as LocalItem
     mine.fields.title = settle(task.title, item.fields.title, link.base.title)
-    const isDue = needsRead(task.updatedAt, state.lastSync) || state.dirty.includes(item.key) || !same(item.fields.description, link.base.description)
+    const isDue = needsRead(task.updatedAt, state.lastSync) || state.dirty.includes(item.key) || isDescriptionNew(item, link)
     if (!item.skip?.includes('description') && isDue) {
       const run = await backlog(args.view(task.id))
       const detail = run.ok ? readTaskView(json(run.stdout)) : undefined

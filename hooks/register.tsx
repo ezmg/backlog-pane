@@ -60,7 +60,7 @@ import {
   urls as redmineUrls,
 } from './redmine'
 import type { RedminePriority, RedmineStatus } from './redmine'
-import { EMPTY_SYNC, needsRead, othersTasks, plan, readSyncStore } from './sync'
+import { EMPTY_SYNC, isDescriptionNew, needsRead, othersTasks, plan, readSyncStore, settle } from './sync'
 import type { Action, Change, LocalItem, RemoteItem } from './sync'
 import { decodeText, fromBase64, prioritiesOf, readExport, refFor, statusesOf, toRemoteRow } from './csv'
 import type { Language, Strings } from './i18n'
@@ -332,26 +332,44 @@ async function runSync($: Engine) {
 
 /**
  * The Backlog.md side of a sync: every task, with the description of the
- * linked ones (or those naming an issue) that changed since the last sync.
- * A string: the list failed, and why.
+ * linked ones (or those naming an issue) that changed since the last sync,
+ * or whose issue's did. With it, the tracker's items to sync: all but those
+ * whose task's description was needed and could not be read, left for the next
+ * time. A string: the list failed, and why.
  */
-async function readLocal($: Engine, data: SyncData, issueRefs: ReadonlySet<string>): Promise<LocalItem[] | string> {
+async function readLocal(
+  $: Engine,
+  data: SyncData,
+  remote: RemoteItem[],
+  t: Strings,
+): Promise<{ local: LocalItem[]; remote: RemoteItem[]; unread: string[] } | string> {
   const listed = await backlog($, args.list())
   const tasksNow = listed.ok ? readTaskList(safeParse(listed.stdout)) : undefined
   if (!tasksNow) return errorLine(listed.ok ? '' : listed.stderr, '')
+  const issueRefs = new Set(remote.map(item => item.url))
   const linked = new Set(Object.values(data.links).map(link => link.taskId))
+  const itemOf = new Map(remote.flatMap(item => (data.links[item.key]?.taskId ? [[data.links[item.key]?.taskId, item] as const] : [])))
+  const skipped = new Set<string>()
+  const unread: string[] = []
   const local: LocalItem[] = []
   for (const task of tasksNow) {
     const fields: LocalItem['fields'] = { title: task.title, status: task.status, priority: task.priority?.toLowerCase() ?? null }
     const isLinked = linked.has(task.id) || task.references.some(ref => issueRefs.has(ref))
-    if (isLinked && needsRead(task.updatedAt, data.lastSync)) {
+    const item = itemOf.get(task.id)
+    const link = item && data.links[item.key]
+    const isNew = item !== undefined && isDescriptionNew(item, link)
+    if (isLinked && (isNew || needsRead(task.updatedAt, data.lastSync))) {
       const run = await backlog($, args.view(task.id))
       const detail = run.ok ? readTaskView(safeParse(run.stdout)) : undefined
-      if (detail) fields.description = detail.description ?? ''
+      if (detail) fields.description = settle(detail.description ?? '', item?.fields.description, link?.base.description)
+      else if (item && isNew) {
+        skipped.add(item.key)
+        unread.push(t.localFailed(task.id, errorLine(run.ok ? '' : run.stderr, '?')))
+      }
     }
     local.push({ id: task.id, references: task.references, fields })
   }
-  return local
+  return { local, remote: remote.filter(item => !skipped.has(item.key)), unread }
 }
 
 /** A tracker's type as a Backlog.md label: no commas, which separate labels. */
@@ -508,11 +526,11 @@ async function syncJira($: Engine, settings: SyncSettings, base: string, t: Stri
 
   const data = (await read($, sync)).data
   const remote = issues.map(issue => jira.toRemoteIssue(base, issue, statusMap, priorityMap, order[0] ?? ''))
-  const local = await readLocal($, data, new Set(remote.map(item => item.url)))
-  if (typeof local === 'string') return local || t.listFailed
+  const sides = await readLocal($, data, remote, t)
+  if (typeof sides === 'string') return sides || t.listFailed
   const planned = plan({
-    remote,
-    local,
+    remote: sides.remote,
+    local: sides.local,
     links: data.links,
     conflicts: data.conflicts,
     mode: settings.mode,
@@ -529,7 +547,7 @@ async function syncJira($: Engine, settings: SyncSettings, base: string, t: Stri
   const maps = { status: statusMap, priority: priorityMap }
   const lists = { statuses: remoteStatuses, priorities: remotePriorities }
   const links = { ...planned.links }
-  const warnings: string[] = []
+  const warnings = [...sides.unread]
   let fromRemote = 0
   let toRemote = 0
   for (const action of planned.actions) {
@@ -633,11 +651,11 @@ async function syncCsv($: Engine, settings: SyncSettings, base: string | undefin
   const remote = file.rows.map(row =>
     toRemoteRow(base, { ...row, description: fromRedmineText(settings, row.description) }, file.skip, statusMap, priorityMap, order[0] ?? ''),
   )
-  const local = await readLocal($, data, new Set(remote.map(item => item.url)))
-  if (typeof local === 'string') return local || t.listFailed
+  const sides = await readLocal($, data, remote, t)
+  if (typeof sides === 'string') return sides || t.listFailed
   const planned = plan({
-    remote,
-    local,
+    remote: sides.remote,
+    local: sides.local,
     links: data.links,
     conflicts: data.conflicts,
     mode: 'read',
@@ -647,7 +665,7 @@ async function syncCsv($: Engine, settings: SyncSettings, base: string | undefin
   })
 
   const links = { ...planned.links }
-  const warnings = file.skip.length > 0 ? [t.csvMissing(file.skip.map(field => t.fieldNames[field] ?? field).join(', '))] : []
+  const warnings = [...(file.skip.length > 0 ? [t.csvMissing(file.skip.map(field => t.fieldNames[field] ?? field).join(', '))] : []), ...sides.unread]
   let fromRemote = 0
   for (const action of planned.actions) {
     if (action.kind !== 'create-local' && action.kind !== 'update-local') continue
@@ -722,16 +740,15 @@ async function syncOnce($: Engine, settings: SyncSettings, base: string, t: Stri
   const priorityMap = { ...defaultPriorityMap(remotePriorities, levels), ...settings.priorityMap }
 
   const data = (await read($, sync)).data
-  const local = await readLocal($, data, new Set(issues.map(issue => issueUrl(base, issue.id))))
-  if (typeof local === 'string') return local || t.listFailed
-
   const fallback = order[0] ?? ''
   const remote = issues.map(issue =>
     toRemoteItem(base, { ...issue, description: fromRedmineText(settings, issue.description) }, statusMap, priorityMap, fallback),
   )
+  const sides = await readLocal($, data, remote, t)
+  if (typeof sides === 'string') return sides || t.listFailed
   const planned = plan({
-    remote,
-    local,
+    remote: sides.remote,
+    local: sides.local,
     links: data.links,
     conflicts: data.conflicts,
     mode: settings.mode,
@@ -753,7 +770,7 @@ async function syncOnce($: Engine, settings: SyncSettings, base: string, t: Stri
   const maps = { status: statusMap, priority: priorityMap }
   const lists = { statuses: remoteStatuses, priorities: remotePriorities }
   const links = { ...planned.links }
-  const warnings: string[] = []
+  const warnings = [...sides.unread]
   let fromRemote = 0
   let toRemote = 0
   for (const action of planned.actions) {

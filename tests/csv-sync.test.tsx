@@ -275,3 +275,47 @@ test('the task says where it comes from; the integration’s help folds', async 
   expect(await ui.find({ key: 'status-next' })).toBeDefined()
   await ui.unmount()
 })
+
+test('a description edited here and kept is not lost when the file changes it later', async ($, on) => {
+  const { clock, tasks, files } = world(on, { isStateful: true, tasks: [], store: settings() })
+  files.set(FILE, csv(EXPORT))
+  await open($, clock)
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  await ui.press({ key: 'sync-open' })
+  await ui.press({ key: 'sync-now' })
+  const task = tasks[0] as FakeTask
+  task.description = 'Solo con huella.'
+  await ui.press({ key: 'sync-now' })
+  // As if that sync ran well after the edit: the task's date is before it, and
+  // no longer gives the edit away (the mocked clock starts at 1970).
+  task.updatedAt = '1969-12-31T23:59:00Z'
+  const [head, , ...rest] = EXPORT
+  files.set(FILE, csv([head as string, '12;Demo;Tarea;Nueva;Normal;Página de acceso;Ana;;Con código por correo.', ...rest]))
+  // Asked, and still asked while nobody settles it.
+  for (let i = 0; i < 2; i++) {
+    await ui.press({ key: 'sync-now' })
+    expect(task.description).toBe('Solo con huella.')
+    expect(await ui.find({ type: 'Text', text: 'BL-1: the description changed on both sides.' })).toBeDefined()
+  }
+  await ui.press({ key: 'conflict-remote-0' })
+  expect(task.description).toBe('Con código por correo.')
+  await ui.unmount()
+})
+
+test('white space Backlog.md tidies is not a local change: the file’s new text comes in', async ($, on) => {
+  const { clock, tasks, files } = world(on, { isStateful: true, tasks: [], store: settings() })
+  const row = (text: string) => csv([EXPORT[0] as string, `12;Demo;Tarea;Nueva;Normal;Página de acceso;Ana;;"${text}"`])
+  files.set(FILE, row('  Uno.\n\n\n\nDos.'))
+  await open($, clock)
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  await ui.press({ key: 'sync-open' })
+  await ui.press({ key: 'sync-now' })
+  const task = tasks[0] as FakeTask
+  // As the real CLI keeps it.
+  task.description = 'Uno.\n\nDos.'
+  task.updatedAt = '1969-12-31T23:59:00Z'
+  files.set(FILE, row('Tres.'))
+  await ui.press({ key: 'sync-now' })
+  expect(task.description).toBe('Tres.')
+  await ui.unmount()
+})
