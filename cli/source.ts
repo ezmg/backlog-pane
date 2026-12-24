@@ -176,6 +176,9 @@ export function connect(base: string, project: string, key: string, t: Texts, sh
   }
 }
 
+/** Whether the key would cross a network unencrypted. */
+export const isExposed = (base: string) => /^http:\/\/(?!(?:localhost|127\.0\.0\.1|\[::1\])(?:[:\/]|$))/i.test(base)
+
 /** What Redmine has for statuses and priorities, and where each goes. */
 export async function readLists(api: Api, base: string, settings: SyncSettings, order: string[], levels: string[], shared: Strings) {
   const statuses = readStatuses(await api.call('GET', urls.statuses(base)))
@@ -202,7 +205,7 @@ export async function readApi(settings: SyncSettings, key: string, order: string
 
   await api.call('GET', urls.project(base, project))
   const map = await readLists(api, base, settings, order, levels, shared)
-  const warnings = [...(base.startsWith('http://') ? [t.plainHttp] : []), ...map.warnings]
+  const warnings = [...(isExposed(base) ? [t.plainHttp] : []), ...map.warnings]
   const issues = new Map<number, NonNullable<ReturnType<typeof readIssues>>['issues'][number]>()
   for (let offset = 0; ; offset += PAGE) {
     const page = readIssues(await api.call('GET', urls.issues(base, project, offset, settings.onlyMine)))

@@ -8,7 +8,7 @@ import { Writable } from 'node:stream'
 import type { Strings } from '../hooks/i18n'
 import { normalizeUrl, urls } from '../hooks/redmine'
 import type { SyncSettings } from '../types'
-import { Problem, connect, readLists } from './source'
+import { Problem, connect, isExposed, readLists } from './source'
 import type { texts } from './strings'
 
 type Texts = ReturnType<typeof texts>
@@ -131,7 +131,7 @@ export async function askSetup(
   }
   if (isCsv) return { settings: next }
 
-  if (next.url.startsWith('http://')) say(`! ${t.plainHttp}`)
+  if (isExposed(next.url)) say(`! ${t.plainHttp}`)
   let key = given.key
   let projects: Project[] = []
   for (;;) {

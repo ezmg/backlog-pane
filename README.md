@@ -436,8 +436,9 @@ without it, the issue is created again.
 **Limits.** A parent is set only at creation, so a task already made does not change parent. A
 new task's number comes from the files you have: two people creating tasks on different Git
 branches can get the same one. An archived or completed task is neither touched nor made again. Nothing is deleted on
-either side. It exits with code 1 when something failed. The API was tested against a simulated
-Redmine, not a real one yet; and the command on Linux, not on Windows or macOS yet.
+either side. It exits with code 1 when something failed. The API was tested against a sample
+Redmine 6.0 ([examples/redmine](examples/redmine/README.md), to try it yourself with Docker);
+and the command on Linux, not on Windows or macOS yet.
 
 ### With Android Studio and Copilot CLI
 

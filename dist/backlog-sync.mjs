@@ -1208,6 +1208,7 @@ function connect(base, project, key, t, shared) {
     }
   };
 }
+var isExposed = (base) => /^http:\/\/(?!(?:localhost|127\.0\.0\.1|\[::1\])(?:[:\/]|$))/i.test(base);
 async function readLists(api, base, settings, order, levels, shared) {
   const statuses = readStatuses(await api.call("GET", urls.statuses(base)));
   if (!statuses) throw new Problem(shared.unexpected("issue_statuses"));
@@ -1230,7 +1231,7 @@ async function readApi(settings, key, order, levels, t, shared) {
   const api = connect(base, project, key, t, shared);
   await api.call("GET", urls.project(base, project));
   const map = await readLists(api, base, settings, order, levels, shared);
-  const warnings = [...base.startsWith("http://") ? [t.plainHttp] : [], ...map.warnings];
+  const warnings = [...isExposed(base) ? [t.plainHttp] : [], ...map.warnings];
   const issues = /* @__PURE__ */ new Map();
   for (let offset = 0; ; offset += PAGE) {
     const page = readIssues(await api.call("GET", urls.issues(base, project, offset, settings.onlyMine)));
@@ -1393,7 +1394,7 @@ async function askSetup(prompt, settings, given, order, levels, t, shared, say2)
     break;
   }
   if (isCsv) return { settings: next };
-  if (next.url.startsWith("http://")) say2(`! ${t.plainHttp}`);
+  if (isExposed(next.url)) say2(`! ${t.plainHttp}`);
   let key = given.key;
   let projects = [];
   for (; ; ) {

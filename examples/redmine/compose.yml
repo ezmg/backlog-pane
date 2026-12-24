@@ -1,0 +1,21 @@
+# Un Redmine de verdad, con datos inventados, para probar backlog-sync.
+# Solo escucha en este equipo. No lo uses para nada serio.
+name: backlog-sync-redmine
+services:
+  redmine:
+    image: redmine:6.0
+    ports:
+      - "127.0.0.1:8085:3000"
+    volumes:
+      - ./seed.rb:/seed.rb:ro
+      - files:/usr/src/redmine/files
+      - db:/usr/src/redmine/sqlite
+    # Para que "up --wait" vuelva cuando ya responde.
+    healthcheck:
+      test: ["CMD", "ruby", "-rnet/http", "-e", "exit Net::HTTP.get_response(URI('http://127.0.0.1:3000/login')).code == '200'"]
+      interval: 3s
+      timeout: 5s
+      retries: 60
+volumes:
+  files:
+  db:

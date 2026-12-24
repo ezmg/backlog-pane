@@ -458,8 +458,9 @@ difiera se pregunta. Por eso, no quites esa referencia: sin ella, la petición s
 **Límites.** El padre solo se fija al crear, así que una tarea ya creada no cambia de padre. El
 número de una tarea nueva sale de los archivos que tienes: si dos personas crean tareas en
 ramas de Git distintas, pueden coincidir. Una tarea archivada o completada no se toca ni se vuelve a crear. No se borra nada en
-ningún lado. Sale con código 1 si algo falló. La API se ha probado contra un Redmine
-simulado, todavía no contra uno real; y el comando, en Linux: en Windows y macOS aún no.
+ningún lado. Sale con código 1 si algo falló. La API se ha probado contra un
+Redmine 6.0 de ejemplo ([examples/redmine](examples/redmine/README.md), para probarlo tú con
+Docker); y el comando, en Linux: en Windows y macOS aún no.
 
 ### Con Android Studio y Copilot CLI
 
